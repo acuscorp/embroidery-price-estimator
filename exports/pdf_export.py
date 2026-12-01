@@ -1,8 +1,11 @@
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from datetime import datetime
 
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:  # pragma: no cover
+    Image = None
 
 
 LOGO_PATH = Path(__file__).with_name(
@@ -11,6 +14,8 @@ LOGO_PATH = Path(__file__).with_name(
 
 
 def load_logo_image():
+    if Image is None:
+        raise RuntimeError("Pillow (PIL) es requerido para procesar el logotipo en PDF.")
     if not LOGO_PATH.is_file():
         raise FileNotFoundError(f"No se encontró el logo para los PDF: {LOGO_PATH}")
 
@@ -93,8 +98,25 @@ def build_simple_pdf(lines, logo_image):
     return bytes(pdf)
 
 
-def build_quote_pdfs(quote, margin_tiers):
+def build_quote_pdfs(quote, margin_tiers=None):
     logo_image = load_logo_image()
+    apply_vat = bool(quote.get("aplica_iva", False))
+    vat_pct = float(quote.get("iva_pct", 16.0))
+    vat_factor = 1.0 + (vat_pct / 100.0) if apply_vat else 1.0
+
+    apply_margin = bool(quote.get("aplica_margen_adicional", False))
+    margin_pct_int = int(round(float(quote.get("margen_pct", 0) or 0)))
+    apply_discount = bool(quote.get("aplica_descuento", False))
+    discount_pct_int = int(round(float(quote.get("descuento_pct", 0) or 0)))
+    has_discount = apply_discount and discount_pct_int > 0
+
+    footer_note = str(
+        quote.get("leyenda_pie_pdf") or "Precios expresados en pesos mexicanos."
+    ).strip()
+    tax_legend = (
+        f"Incluye IVA ({vat_pct:.2f}%)." if apply_vat else "No incluye IVA."
+    )
+
     design_lines_internal = []
     design_lines_client = []
     for item in quote.get("disenos", []):
@@ -104,61 +126,140 @@ def build_quote_pdfs(quote, margin_tiers):
         dimensions = (
             f"Medidas: {item['ancho_cm']:g} x {item['alto_cm']:g} cm"
         )
+        # Cuando hay descuento desglosado, la línea muestra el importe antes de descuento
+        # y el resumen final desglosa el descuento otorgado.
+        gross_unit = float(item.get("gross_price_unit", item["price_unit"]))
+        gross_sub = float(item.get("gross_price_total", item["price_total"]))
+        net_sub = float(item["price_total"]) * vat_factor
+
+        line_unit_shown = gross_unit if has_discount else float(item["price_unit"]) * (vat_factor if not apply_vat else 1.0)
+        line_sub_shown = gross_sub if has_discount else float(item["price_total"]) * (vat_factor if not apply_vat else 1.0)
         design_lines_client.extend([
             f"{description} | {item['cantidad']} piezas | {dimensions}",
-            f"  Precio por pieza: ${item['price_unit']:,.2f} | "
-            f"Subtotal: ${item['price_total']:,.2f}",
+            f"  Precio por pieza: ${line_unit_shown:,.2f} | Subtotal: ${line_sub_shown:,.2f}",
         ])
+
+        eq_unit = item.get("breakeven_unit", item.get("cost_unit", 0.0))
+        min_unit = item.get("min_price_unit", item["price_unit"]) * vat_factor
+        des_unit = item.get("desired_price_unit", item["price_unit"]) * vat_factor
         design_lines_internal.extend([
-            f"{description} | {item['cantidad']} piezas | {dimensions} | "
-            f"Margen: {item['margen_pct']:.2f}%",
-            f"  Costo: ${item['cost_total']:,.2f} | "
-            f"Precio unitario: ${item['price_unit']:,.2f} | "
-            f"Subtotal: ${item['price_total']:,.2f}",
+            f"{description} | {item['cantidad']} pzas | {dimensions}",
+            f"  Tu costo/pza: ${eq_unit:,.2f} | Min/pza: ${min_unit:,.2f} | "
+            f"Deseado/pza: ${des_unit:,.2f} | Neto linea: ${net_sub:,.2f}",
         ])
+
+    contact_parts = [
+        p
+        for p in (
+            f"Tel: {quote['telefono']}" if quote.get("telefono") else "",
+            f"Correo: {quote['correo']}" if quote.get("correo") else "",
+        )
+        if p
+    ]
+    contact_line = [" | ".join(contact_parts)] if contact_parts else []
+    address_line = (
+        [f"Direccion de entrega: {quote['direccion']}"]
+        if quote.get("direccion")
+        else []
+    )
+
+    gross_before_discount = float(
+        quote.get(
+            "subtotal_antes_descuento",
+            quote.get("subtotal_sin_iva", quote["precio_total"]),
+        )
+    )
+    discount_amount = float(quote.get("descuento_importe", 0.0))
+    subtotal_sin_iva = float(
+        quote.get("subtotal_sin_iva", quote["precio_total"])
+    )
+    iva_importe = float(quote.get("iva_importe", 0.0))
+    eq_total = float(
+        quote.get("costo_equilibrio_total", quote.get("costo_total", 0.0))
+    )
+    min_ref = float(quote.get("precio_minimo_sin_iva", subtotal_sin_iva)) * vat_factor
+    des_ref = float(quote.get("precio_deseado_sin_iva", subtotal_sin_iva)) * vat_factor
+
+    margin_label = f"+{margin_pct_int}%" if apply_margin and margin_pct_int > 0 else "Desactivado (0%)"
+    discount_label = f"-{discount_pct_int}%" if has_discount else "Desactivado (0%)"
+
     internal_lines = [
         "COTIZACION INTERNA - BORDADOS",
         f"Folio: {quote['folio'] or 'Sin folio'}",
         f"Cliente: {quote['cliente'] or 'Sin especificar'}",
+        *contact_line,
+        *address_line,
         f"Fecha de cotizacion: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
         f"Fecha estimada de entrega: {quote['fecha_entrega']}",
+        f"Escenario elegido: {quote.get('escenario_objetivo', 'deseado')}",
         f"Cantidad: {int(quote['cantidad'])} piezas",
-        f"Margen aplicado al pedido: {quote['margen_pct']:.2f}%",
+        f"Margen adicional general: {margin_label} | Descuento general: {discount_label}",
         "",
         "DISENOS COTIZADOS",
         *design_lines_internal,
         "",
-        "MARGENES CONFIGURADOS",
-    ]
-    for _, tier in margin_tiers.iterrows():
-        internal_lines.append(
-            f"{int(tier['Desde piezas'])}-{int(tier['Hasta piezas'])} piezas: "
-            f"{float(tier['Margen (%)']):.2f}%"
-        )
-    internal_lines.extend([
-        "",
-        "COSTOS TOTALES",
-        f"Capacidad productiva combinada: ${quote['costo_capacidad_combinada_pedido']:,.2f}",
+        "COSTOS Y ESCENARIOS",
+        f"Tu costo real de equilibrio (meta $0): ${eq_total:,.2f}",
         f"Materiales directos: ${quote['materiales']:,.2f}",
         f"Otros costos directos: ${quote['otros_directos']:,.2f}",
-        f"COSTO TOTAL: ${quote['costo_total']:,.2f}",
-        f"Costo unitario base: ${quote['costo_unitario_base']:,.2f}",
+        f"Referencia Escenario Minimo: ${min_ref:,.2f}",
+        f"Referencia Escenario Deseado: ${des_ref:,.2f}",
         "",
         "RESULTADO DE VENTA",
-        f"PRECIO DE VENTA POR PIEZA: ${quote['precio_unitario']:,.2f}",
-        f"PRECIO TOTAL DEL PEDIDO: ${quote['precio_total']:,.2f}",
+        *(
+            [
+                f"Subtotal antes de descuento: ${gross_before_discount:,.2f}",
+                f"Descuento ({discount_pct_int}%): -${discount_amount:,.2f}",
+            ]
+            if has_discount
+            else []
+        ),
+        f"SUBTOTAL NETO SIN IVA: ${subtotal_sin_iva:,.2f}",
+        *(
+            [f"IVA ({vat_pct:.2f}%): ${iva_importe:,.2f}"]
+            if apply_vat
+            else []
+        ),
+        f"PRECIO PROMEDIO POR PIEZA: ${quote['precio_unitario']:,.2f}",
+        f"TOTAL COTIZADO: ${quote['precio_total']:,.2f}",
         "",
-        f"Corridas: {quote['corridas']} | Minutos maquina: {quote['minutos_maquina']:.1f}",
-        f"Minutos operador: {quote['minutos_operador']:.1f} | "
-        f"Minutos-recurso: {quote['minutos_recurso_combinados']:.1f}",
+        f"Corridas: {quote['corridas']} | Minutos maquina: {quote['minutos_maquina']:.2f}",
+        f"Minutos manuales fuera de ciclo: "
+        f"{quote.get('minutos_manuales_fuera_ciclo', 0.0):.2f} | "
+        f"Minutos taller: {quote.get('minutos_taller', quote['minutos_recurso_combinados']):.2f}",
+    ]
+    for warn in quote.get("avisos_validacion", []):
+        internal_lines.append(f"AVISO: {warn}")
+    for note in quote.get("notas_supuestos", []):
+        internal_lines.append(f"NOTA: {note}")
+    internal_lines.extend([
         "",
-        "Documento de control interno. No incluye IVA.",
+        f"Documento de control interno. {footer_note} {tax_legend}",
     ])
+
+    client_totals_lines = []
+    if has_discount:
+        client_totals_lines.extend([
+            f"Subtotal: ${gross_before_discount:,.2f}",
+            f"Descuento ({discount_pct_int}%): -${discount_amount:,.2f}",
+        ])
+        if apply_vat:
+            client_totals_lines.extend([
+                f"Subtotal con descuento: ${subtotal_sin_iva:,.2f}",
+                f"IVA ({vat_pct:.2f}%): ${iva_importe:,.2f}",
+            ])
+    elif apply_vat:
+        client_totals_lines.extend([
+            f"Subtotal: ${subtotal_sin_iva:,.2f}",
+            f"IVA ({vat_pct:.2f}%): ${iva_importe:,.2f}",
+        ])
 
     client_lines = [
         "COTIZACION - BORDADOS",
         f"Folio: {quote['folio'] or 'Sin folio'}",
         f"Cliente: {quote['cliente'] or 'Sin especificar'}",
+        *contact_line,
+        *address_line,
         f"Fecha: {datetime.now().strftime('%Y-%m-%d')}",
         f"Fecha estimada de entrega: {quote['fecha_entrega']}",
         "",
@@ -166,10 +267,11 @@ def build_quote_pdfs(quote, margin_tiers):
         *design_lines_client,
         "",
         f"Cantidad total: {int(quote['cantidad'])} piezas",
+        *client_totals_lines,
         f"Precio promedio por pieza: ${quote['precio_unitario']:,.2f}",
         f"TOTAL DE LA COTIZACION: ${quote['precio_total']:,.2f}",
         "",
-        "Precios expresados en pesos mexicanos. No incluye IVA.",
+        f"{footer_note} {tax_legend}",
     ]
     return (
         build_simple_pdf(client_lines, logo_image),

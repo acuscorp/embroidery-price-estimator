@@ -14,7 +14,7 @@ from repositories.design_repository import (
     update_subcategory,
     update_design,
 )
-from models.designs import DESIGN_CATEGORIES
+from repositories.configuration_repository import get_design_categories
 from services.design_catalog import delete_catalog_design
 from repositories.design_image_repository import (
     create_design_image,
@@ -131,6 +131,7 @@ def render_designs_page():
                 else:
                     st.rerun()
 
+    categories = get_design_categories()
     designs = list_designs(include_archived=True)
     search = st.text_input(
         "Buscar por código o nombre",
@@ -144,7 +145,9 @@ def render_designs_page():
         display = pd.DataFrame([
             {
                 "Código": design["codigo"],
-                "Categoría": DESIGN_CATEGORIES[design["categoria_codigo"]],
+                "Categoría": categories.get(
+                    design["categoria_codigo"], design["categoria_codigo"]
+                ),
                 "Subcategoría": design["subcategory_name"],
                 "Nombre": design["nombre"],
                 "Ancho (cm)": (
@@ -167,9 +170,9 @@ def render_designs_page():
             with cols[0]:
                 category = st.selectbox(
                     "Categoría",
-                    options=list(DESIGN_CATEGORIES),
+                    options=list(categories),
                     format_func=lambda value: (
-                        f"{value} — {DESIGN_CATEGORIES[value]}"
+                        f"{value} — {categories.get(value, value)}"
                     ),
                     key="new_catalog_design_category",
                 )
@@ -265,15 +268,19 @@ def render_designs_page():
         key="catalog_selected_design",
     )
     selected = next(item for item in designs if item["id"] == selected_id)
+    edit_categories = dict(categories)
+    edit_categories.setdefault(
+        selected["categoria_codigo"], selected["categoria_codigo"]
+    )
     with st.form(f"edit_design_form_{selected_id}"):
         cols = st.columns([1, 2, 2])
         with cols[0]:
             category = st.selectbox(
                 "Categoría",
-                options=list(DESIGN_CATEGORIES),
-                index=list(DESIGN_CATEGORIES).index(selected["categoria_codigo"]),
+                options=list(edit_categories),
+                index=list(edit_categories).index(selected["categoria_codigo"]),
                 format_func=lambda value: (
-                    f"{value} — {DESIGN_CATEGORIES[value]}"
+                    f"{value} — {edit_categories.get(value, value)}"
                 ),
                 key=f"edit_design_category_{selected_id}",
             )

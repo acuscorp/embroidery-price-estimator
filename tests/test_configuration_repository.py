@@ -1,9 +1,12 @@
+from datetime import date
+import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import repositories.configuration_repository as configuration_repository
+import repositories.design_repository as design_repository
 import repositories.quote_repository as quote_repository
 
 
@@ -12,10 +15,13 @@ class ConfigurationRepositoryTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         database = Path(self.temp_dir.name) / "test.db"
         self.db_patch = patch.object(quote_repository, "DB_PATH", database)
+        self.design_db_patch = patch.object(design_repository, "DB_PATH", database)
         self.db_patch.start()
+        self.design_db_patch.start()
         quote_repository.init_database()
 
     def tearDown(self):
+        self.design_db_patch.stop()
         self.db_patch.stop()
         self.temp_dir.cleanup()
 
@@ -26,6 +32,8 @@ class ConfigurationRepositoryTests(unittest.TestCase):
                     "Concepto": "Renta",
                     "Activo": True,
                     "Costo mensual ($)": 3450.0,
+                    "Estado": "Confirmado",
+                    "Nota / Vigencia": "",
                 }
             ],
             "materials": [
@@ -35,22 +43,27 @@ class ConfigurationRepositoryTests(unittest.TestCase):
                     "Precio presentación ($)": 90.0,
                     "Contenido presentación": 5000.0,
                     "Unidad": "m",
+                    "Merma (%)": 2.0,
+                    "Estado": "Confirmado",
+                    "Detalle presentación": "Cono",
                 }
             ],
-            "extras": [
-                {
-                    "Concepto": "Envío",
-                    "Activo": True,
-                    "Importe ($)": 250.0,
-                }
-            ],
-            "monthly_goal": 12000.0,
+            "monthly_goal_min": 35000.0,
+            "monthly_goal_desired": 47000.0,
+            "active_goal_scenario": "minimo",
+            "monthly_goal": 35000.0,
             "idle_pct": 12.5,
             "work_hours": 7.5,
             "work_days": 24,
-            "operator_monthly_pay": 9000.0,
+            "operator_monthly_pay": 0.0,
             "heads": 4,
             "machine_heads_note": True,
+            "margin_tiers": [
+                {"Desde piezas": 1, "Hasta piezas": 50, "Margen (%)": 10.0}
+            ],
+            "volume_quantities": [1, 2, 6, 12],
+            "vat_rate_pct": 16.0,
+            "apply_vat_default": True,
         }
 
         self.assertIsNone(configuration_repository.get_configuration())
@@ -69,63 +82,100 @@ class ConfigurationRepositoryTests(unittest.TestCase):
 
         self.assertIsNone(configuration_repository.get_configuration())
 
-    def test_defaults_load_with_25000_goal_and_no_order_specific_costs(self):
+    def test_defaults_seed_initial_workshop_values_and_pending_maintenance(self):
         configuration = configuration_repository.with_default_configuration(None)
 
-        self.assertEqual(configuration["monthly_goal"], 25000.0)
-        self.assertEqual(
-            len(configuration["monthly_costs"]),
-            len(configuration_repository.DEFAULT_CONFIGURATION["monthly_costs"]),
-        )
-        self.assertEqual(
-            len(configuration["materials"]),
-            len(configuration_repository.DEFAULT_CONFIGURATION["materials"]),
-        )
+        self.assertEqual(configuration["monthly_goal_min"], 35000.0)
+        self.assertEqual(configuration["monthly_goal_desired"], 47000.0)
+        self.assertEqual(configuration["monthly_goal"], 47000.0)
+        self.assertEqual(configuration["operator_monthly_pay"], 0.0)
+        self.assertFalse(configuration["separate_operator_resource"])
         self.assertNotIn("extras", configuration)
 
-    def test_existing_configuration_with_empty_goal_uses_25000_default(self):
-        configuration = configuration_repository.with_default_configuration(
-            {"monthly_goal": None, "heads": 4}
+        active_sum = sum(
+            row["Costo mensual ($)"]
+            for row in configuration["monthly_costs"]
+            if row["Activo"]
         )
+        self.assertAlmostEqual(active_sum, 7740.0)
+        pending = [
+            row for row in configuration["monthly_costs"]
+            if row["Estado"] == "Pendiente"
+        ]
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["Costo mensual ($)"], 0.0)
 
-        self.assertEqual(configuration["monthly_goal"], 25000.0)
-        self.assertEqual(configuration["heads"], 4)
+        bobbin = next(
+            row for row in configuration["materials"]
+            if row["Material"] == "Hilo de bobina"
+        )
+        self.assertEqual(bobbin["Contenido presentación"], 28800.0)
 
-    def test_existing_empty_config_tables_restore_their_defaults(self):
+    def test_saved_empty_lists_and_zero_values_are_preserved_not_reinjected(self):
         configuration = configuration_repository.with_default_configuration(
             {
                 "monthly_costs": [],
                 "materials": [],
+                "margin_tiers": [],
                 "extras": [{"Concepto": "Old global extra"}],
-                "monthly_goal": None,
-                "idle_pct": None,
-                "work_hours": None,
-                "work_days": None,
-                "operator_monthly_pay": None,
-                "heads": None,
-                "machine_heads_note": None,
+                "monthly_goal_min": 0.0,
+                "monthly_goal_desired": 0.0,
+                "active_goal_scenario": "deseado",
             }
         )
-
-        self.assertEqual(configuration["monthly_costs"],
-                         configuration_repository.DEFAULT_CONFIGURATION["monthly_costs"])
-        self.assertEqual(configuration["materials"],
-                         configuration_repository.DEFAULT_CONFIGURATION["materials"])
+        self.assertEqual(configuration["monthly_costs"], [])
+        self.assertEqual(configuration["materials"], [])
+        self.assertEqual(configuration["margin_tiers"], [])
         self.assertNotIn("extras", configuration)
-        self.assertEqual(configuration["monthly_goal"], 25000.0)
-        self.assertEqual(configuration["idle_pct"], 10.0)
-        self.assertEqual(configuration["work_hours"], 8.0)
-        self.assertEqual(configuration["work_days"], 26)
-        self.assertEqual(configuration["operator_monthly_pay"], 8000.0)
-        self.assertEqual(configuration["heads"], 2)
-        self.assertTrue(configuration["machine_heads_note"])
+        self.assertEqual(configuration["monthly_goal"], 0.0)
 
-    def test_explicit_monthly_goal_is_preserved(self):
+    def test_legacy_explicit_monthly_goal_is_preserved(self):
         configuration = configuration_repository.with_default_configuration(
             {"monthly_goal": 17500.0}
         )
-
         self.assertEqual(configuration["monthly_goal"], 17500.0)
+        self.assertEqual(configuration["monthly_goal_desired"], 17500.0)
+
+    def test_custom_design_categories_stored_in_sqlite_work_without_code_changes(self):
+        cfg = configuration_repository.with_default_configuration(None)
+        cfg["design_categories"]["3000"] = "Uniformes Empresariales"
+        configuration_repository.save_configuration(cfg)
+
+        sub_id = design_repository.create_subcategory("Camisa Polo")
+        design_id = design_repository.create_design(
+            "3000", sub_id, "Logo Empresa", {"ancho_cm": 9.0, "alto_cm": 5.0}
+        )
+        design = design_repository.get_design(design_id)
+        self.assertEqual(design["codigo"], f"3000-{sub_id:04d}-0001")
+
+        quote_item = {
+            "id": "line-1",
+            "catalog_id": None,
+            "category_id": "3000",
+            "categoria_codigo": "3000",
+            "subcategory_id": sub_id,
+            "design_number": None,
+            "codigo": f"3000-{sub_id:04d}-pendiente",
+            "nombre": "Logo Gorra",
+            "ancho_cm": 6.0,
+            "alto_cm": 4.0,
+        }
+        q_id = quote_repository.save_quote(
+            "",
+            "Empresa SA",
+            "",
+            "",
+            "Borrador",
+            date(2026, 12, 1),
+            {
+                "precio_unitario": 50.0,
+                "precio_total": 500.0,
+                "design_items": [dict(quote_item)],
+                "disenos": [dict(quote_item)],
+            },
+        )
+        saved = json.loads(quote_repository.get_quote(q_id)["datos_json"])
+        self.assertEqual(saved["design_items"][0]["codigo"], f"3000-{sub_id:04d}-0002")
 
 
 if __name__ == "__main__":

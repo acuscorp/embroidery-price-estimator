@@ -129,7 +129,28 @@ def _normalize_subcategory_name(name):
     )
 
 
+def _available_design_categories(connection):
+    categories = dict(DESIGN_CATEGORIES)
+    row = connection.execute(
+        "SELECT data_json FROM configuracion_app WHERE id = 1"
+    ).fetchone()
+    if row:
+        try:
+            stored = json.loads(row[0])
+            custom = stored.get("design_categories")
+            if isinstance(custom, dict):
+                for code, label in custom.items():
+                    code_str = str(code).strip()
+                    label_str = str(label).strip()
+                    if code_str and label_str:
+                        categories[code_str] = label_str
+        except (ValueError, TypeError):
+            pass
+    return categories
+
+
 def _migrate_design_identifiers(connection):
+    valid_categories = _available_design_categories(connection)
     rows = connection.execute("""
         SELECT id, categoria_codigo, category_id, subcategory_id,
                design_number, configuracion_json, nombre
@@ -141,7 +162,7 @@ def _migrate_design_identifiers(connection):
          number, configuration_json, name) in rows:
         if category_id is None:
             category_id = LEGACY_DESIGN_CATEGORIES.get(legacy_category)
-            if category_id is None and legacy_category in DESIGN_CATEGORIES:
+            if category_id is None and legacy_category in valid_categories:
                 category_id = legacy_category
             if category_id is None:
                 raise ValueError(
@@ -304,6 +325,7 @@ def _next_quote_design_number(connection, category_id, subcategory_id):
 
 
 def _assign_quote_design_numbers(connection, snapshot):
+    valid_categories = _available_design_categories(connection)
     quote_designs = snapshot.get("design_items", [])
     output_designs = snapshot.get("disenos", [])
     output_by_id = {item.get("id"): item for item in output_designs}
@@ -312,7 +334,7 @@ def _assign_quote_design_numbers(connection, snapshot):
             continue
         category_id = item.get("category_id") or item.get("categoria_codigo")
         subcategory_id = item.get("subcategory_id")
-        if category_id not in DESIGN_CATEGORIES or not subcategory_id:
+        if category_id not in valid_categories or not subcategory_id:
             raise ValueError(
                 "Cada diseño debe tener una categoría y subcategoría para "
                 "generar su código."

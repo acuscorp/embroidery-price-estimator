@@ -6,10 +6,10 @@ from datetime import datetime
 from typing import List
 
 from models.designs import (
-    DESIGN_CATEGORIES,
     DesignCatalogRecord,
     DesignSubcategoryRecord,
 )
+from repositories.configuration_repository import get_design_categories
 from repositories.quote_repository import DB_PATH
 
 
@@ -26,7 +26,7 @@ def subcategory_code(subcategory_id):
 
 
 def design_code(category_id, subcategory_id, design_number):
-    if category_id not in DESIGN_CATEGORIES:
+    if category_id not in get_design_categories():
         raise ValueError("La categoría del diseño no es válida.")
     if subcategory_id < 1 or design_number < 1:
         raise ValueError("Los identificadores deben ser mayores que cero.")
@@ -213,11 +213,48 @@ def _validate_configuration(configuration):
         "bordado_minutos",
         "preparacion_minutos",
         "minutos_adicionales",
+        "manual_fuera_pieza_min",
+        "manual_dentro_ciclo_min",
+        "hilo_superior_m",
+        "hilo_bobina_m",
+        "merma_hilo_pct",
+        "pellon_ancho_corte_cm",
+        "pellon_alto_corte_cm",
+        "pellon_merma_pct",
     ):
-        value = float(configuration.get(field, 0.0))
-        if not math.isfinite(value):
-            raise ValueError("Los tiempos deben ser valores numéricos válidos.")
-        configuration[field] = max(0.0, value)
+        if field in configuration or field in (
+            "bordado_minutos",
+            "preparacion_minutos",
+            "minutos_adicionales",
+        ):
+            value = float(configuration.get(field, 0.0) or 0.0)
+            if not math.isfinite(value):
+                raise ValueError("Los tiempos y consumos deben ser valores numéricos válidos.")
+            configuration[field] = max(0.0, value)
+    for int_field in (
+        "puntadas",
+        "colores",
+        "paradas",
+        "cortes",
+        "cambios_color",
+        "wilcom_horas",
+        "wilcom_minutos",
+        "wilcom_segundos",
+        "real_horas",
+        "real_minutos",
+        "real_segundos",
+        "pellon_capas",
+    ):
+        if int_field in configuration:
+            default_int = 1 if int_field == "pellon_capas" else 0
+            configuration[int_field] = max(
+                default_int, int(configuration.get(int_field) or default_int)
+            )
+    for str_field in ("formato_maquina", "archivo_origen", "pellon_modo_corte"):
+        if str_field in configuration:
+            configuration[str_field] = str(configuration.get(str_field) or "").strip()
+    if "pellon_usar_corte" in configuration:
+        configuration["pellon_usar_corte"] = bool(configuration.get("pellon_usar_corte"))
     configuration["materiales"] = list(configuration.get("materiales", []))
     return configuration
 
@@ -248,7 +285,7 @@ def _validate_design_fields(connection, category_id, subcategory_id, name):
     name = name.strip()
     if not name:
         raise ValueError("El nombre del diseño no puede estar vacío.")
-    if category_id not in DESIGN_CATEGORIES:
+    if category_id not in get_design_categories():
         raise ValueError("La categoría del diseño no es válida.")
     subcategory = connection.execute(
         """
