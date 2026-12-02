@@ -26,6 +26,8 @@ class PdfExportTests(unittest.TestCase):
             "margen_pct": 10.0,
             "aplica_descuento": True,
             "descuento_pct": 15.0,
+            "descuento_maximo_pct": 20.0,
+            "descuento_maximo_importe": 44.0,
             "subtotal_antes_descuento": 220.0,
             "descuento_importe": 33.0,
             "subtotal_sin_iva": 187.0,
@@ -53,6 +55,7 @@ class PdfExportTests(unittest.TestCase):
                     "cantidad": 2,
                     "gross_price_unit": 110.0,
                     "gross_price_total": 220.0,
+                    "max_discount_pct": 20,
                     "price_unit": 93.5,
                     "price_total": 187.0,
                     "breakeven_unit": 10.0,
@@ -67,6 +70,9 @@ class PdfExportTests(unittest.TestCase):
         self.assertIn(b"TOTAL DE LA COTIZACION: $187.00", client_pdf)
         self.assertIn(b"+10%", internal_pdf)
         self.assertIn(b"-15%", internal_pdf)
+        self.assertIn(b"Descuento maximo \\(meta minima\\): 20%", internal_pdf)
+        self.assertNotIn(b"Referencia Escenario Minimo", internal_pdf)
+        self.assertNotIn(b"Referencia Escenario Deseado", internal_pdf)
 
 
 if __name__ == "__main__":

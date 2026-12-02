@@ -135,10 +135,14 @@ def render_financial_config():
         )
     with goal_cols[2]:
         scenario = st.selectbox(
-            "Escenario predeterminado al cotizar",
+            "Escenario de referencia financiera",
             options=list(SCENARIO_LABELS),
             format_func=lambda key: SCENARIO_LABELS[key],
             key="active_goal_scenario",
+            help=(
+                "Las cotizaciones nuevas usan la meta deseada como precio base; "
+                "la meta mínima limita el descuento."
+            ),
         )
     with goal_cols[3]:
         if scenario == "personalizado":

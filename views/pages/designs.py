@@ -4,13 +4,18 @@ import pandas as pd
 import streamlit as st
 
 from repositories.design_repository import (
+    create_category,
     create_subcategory,
     create_design,
+    delete_category,
     delete_subcategory,
+    list_categories,
     list_designs,
     list_subcategories,
+    set_category_active,
     set_subcategory_active,
     set_design_active,
+    update_category,
     update_subcategory,
     update_design,
 )
@@ -38,6 +43,11 @@ def _subcategory_label(subcategory):
     return f"{subcategory['id']:04d} — {subcategory['nombre']}{status}"
 
 
+def _category_label(category):
+    status = "" if category["activo"] else " (Archivada)"
+    return f"{category['codigo']} — {category['nombre']}{status}"
+
+
 def render_designs_page():
     _reset_confirmation_after_rerun()
     st.header("Catálogo de diseños")
@@ -45,6 +55,98 @@ def render_designs_page():
         "Los diseños guardados se pueden seleccionar al cotizar. También puedes "
         "capturar un diseño nuevo directamente en una cotización sin guardarlo."
     )
+    with st.expander("Administrar categorías"):
+        st.caption(
+            "Los códigos se asignan automáticamente y no cambian al editar "
+            "el nombre. Las categorías con diseños relacionados se archivan."
+        )
+        with st.form("create_category_form"):
+            new_category_name = st.text_input(
+                "Nombre de categoría", placeholder="Ej. Uniformes"
+            )
+            if st.form_submit_button("Agregar categoría"):
+                try:
+                    create_category(new_category_name)
+                except (ValueError, sqlite3.Error) as error:
+                    st.error(f"No se pudo crear la categoría: {error}")
+                else:
+                    st.rerun()
+
+        categories = list_categories(include_archived=True)
+        if categories:
+            category_id = st.selectbox(
+                "Categoría para administrar",
+                options=[item["codigo"] for item in categories],
+                format_func=lambda value: _category_label(
+                    next(item for item in categories if item["codigo"] == value)
+                ),
+                key="catalog_selected_category",
+            )
+            selected_category = next(
+                item for item in categories if item["codigo"] == category_id
+            )
+            with st.form(f"edit_category_{category_id}"):
+                updated_name = st.text_input(
+                    "Nombre",
+                    value=selected_category["nombre"],
+                    key=f"category_name_{category_id}",
+                )
+                confirm_update = st.checkbox(
+                    "Confirmo actualizar la categoría",
+                    key=f"confirm_category_update_{category_id}",
+                )
+                if st.form_submit_button(
+                    "Guardar categoría", disabled=not confirm_update
+                ):
+                    try:
+                        update_category(category_id, updated_name)
+                    except (ValueError, sqlite3.Error) as error:
+                        st.error(f"No se pudo actualizar: {error}")
+                    else:
+                        st.session_state["confirmation_keys_to_reset"] = [
+                            f"confirm_category_update_{category_id}"
+                        ]
+                        st.rerun()
+
+            category_actions = st.columns(2)
+            confirm_category_status = category_actions[0].checkbox(
+                "Confirmar cambio de estado",
+                key=f"confirm_category_status_{category_id}",
+            )
+            if category_actions[0].button(
+                "Reactivar categoría"
+                if not selected_category["activo"]
+                else "Archivar categoría",
+                disabled=not confirm_category_status,
+                key=f"toggle_category_{category_id}",
+            ):
+                try:
+                    set_category_active(
+                        category_id, not selected_category["activo"]
+                    )
+                except (ValueError, sqlite3.Error) as error:
+                    st.error(f"No se pudo cambiar el estado: {error}")
+                else:
+                    st.session_state["confirmation_keys_to_reset"] = [
+                        f"confirm_category_status_{category_id}"
+                    ]
+                    st.rerun()
+            confirm_category_delete = category_actions[1].checkbox(
+                "Confirmo eliminar categoría",
+                key=f"confirm_category_delete_{category_id}",
+            )
+            if category_actions[1].button(
+                "Eliminar categoría",
+                disabled=not confirm_category_delete,
+                key=f"delete_category_{category_id}",
+            ):
+                try:
+                    delete_category(category_id)
+                except (ValueError, sqlite3.Error) as error:
+                    st.error(f"No se pudo eliminar: {error}")
+                else:
+                    st.rerun()
+
     with st.expander("Administrar subcategorías"):
         st.caption(
             "Cada subcategoría recibe un identificador único que no se reutiliza."
@@ -131,7 +233,8 @@ def render_designs_page():
                 else:
                     st.rerun()
 
-    categories = get_design_categories()
+    categories = get_design_categories(include_archived=True)
+    active_categories = get_design_categories()
     designs = list_designs(include_archived=True)
     search = st.text_input(
         "Buscar por código o nombre",
@@ -170,9 +273,9 @@ def render_designs_page():
             with cols[0]:
                 category = st.selectbox(
                     "Categoría",
-                    options=list(categories),
+                    options=list(active_categories),
                     format_func=lambda value: (
-                        f"{value} — {categories.get(value, value)}"
+                        f"{value} — {active_categories.get(value, value)}"
                     ),
                     key="new_catalog_design_category",
                 )

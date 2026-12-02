@@ -1,4 +1,4 @@
-# Especificación: modelo de cotización de bordados, capacidad, materiales y tabulador por volumen
+# Especificación: modelo de cotización de bordados, capacidad, materiales y precios por diseño
 
 - **Estado:** Aprobada para implementación (1 de diciembre de 2026).
 - **Alcance:** definir las reglas financieras, operativas, de configuración y de interfaz del módulo Cotizador y su motor de cálculo compartido sobre SQLite.
@@ -6,7 +6,7 @@
 
 ## Principio rector
 
-**Ningún valor propio del negocio debe quedar fijo en el código.** Todos los gastos, metas, horarios, días trabajados, porcentaje de tiempo improductivo, cabezales, materiales, presentaciones, mermas, holguras de corte, tramos de margen, cantidades del tabulador, categorías de diseño, plantillas de costos directos e impuestos deben ser editables desde la aplicación y persistirse en `cotizaciones.db`. Los datos incluidos en este documento son únicamente **datos semilla iniciales** para análisis y arranque.
+**Ningún valor propio del negocio debe quedar fijo en el código.** Todos los gastos, metas, horarios, días trabajados, porcentaje de tiempo improductivo, cabezales, materiales, presentaciones, mermas, holguras de corte, tramos de margen, categorías de diseño, plantillas de costos directos e impuestos deben ser editables desde la aplicación y persistirse en `cotizaciones.db`. Los datos incluidos en este documento son únicamente **datos semilla iniciales** para análisis y arranque.
 
 ---
 
@@ -54,14 +54,19 @@
    - **Equilibrio (Costo Real del taller)**: $r_{\text{eq}} = \frac{G + S}{C_{\text{mes}}}$ (meta $\$0$).
    - **Escenario Mínimo**: $r_{\text{mín}} = \frac{G + S + M_{\text{mín}}}{C_{\text{mes}}}$.
    - **Escenario Deseado**: $r_{\text{des}} = \frac{G + S + M_{\text{des}}}{C_{\text{mes}}}$.
-   *(Además permite elegir cuál escenario rige el precio cotizado al cliente o capturar una meta personalizada).*
+   - En cotizaciones nuevas, el **Escenario Deseado** rige el precio base mostrado. El Escenario Mínimo se conserva como límite interno para calcular el descuento máximo.
+   - Las cotizaciones históricas conservan el escenario almacenado en su snapshot.
 2. **Margen adicional general opcional (porcentaje entero, desactivado por defecto)**:
-   - Cuando está activado con un entero $M \ge 0$, se aplica como recargo directo parejo a todos los diseños y a todas las cantidades del tabulador:
+   - Cuando está activado con un entero $M \ge 0$, se aplica como recargo directo parejo a todos los diseños de la cotización:
      $$\text{Importe antes de descuento} = \text{Base} \times \left(1 + \frac{M}{100}\right)$$
 3. **Descuento general opcional (porcentaje entero, desactivado por defecto)**:
-   - Cuando está activado con un entero $D \in [0, 99]$, se aplica parejo a todos los diseños y a todas las cantidades del tabulador:
+   - El descuento máximo se calcula para la cotización actual como el mayor porcentaje entero que no deja el total por debajo del total calculado con la tarifa mínima:
+     $$D_{\max} = \left\lfloor 100 \times \frac{P_{\text{base}} - P_{\text{mínimo}}}{P_{\text{base}}} \right\rfloor$$
+     El resultado se limita al rango configurable de descuento (`0` a `99%`). Para varios diseños, se usa el menor límite calculado entre ellos.
+   - Cuando está activado, el descuento solicitado $D \in [0, 99]$ se limita al menor máximo disponible entre los diseños del pedido y se aplica parejo a todos ellos:
      $$\text{Descuento} = \text{Importe antes de descuento} \times \frac{D}{100}, \qquad \text{Subtotal neto} = \text{Importe antes de descuento} - \text{Descuento}$$
-   - En el PDF del cliente se desglosan el subtotal antes de descuento, el descuento otorgado ($D\%$) y el total; y en la validación interna se advierte si el descuento reduce el precio neto por debajo del costo real de equilibrio.
+   - La cotización muestra un único precio base del Escenario Deseado por diseño, el límite de descuento permitido para cada diseño y el precio final. El Escenario Mínimo se usa como referencia interna, no como una segunda lista de precios.
+   - En el PDF del cliente se desglosan el subtotal antes de descuento, el descuento otorgado ($D\%$) y el total; la validación interna conserva la advertencia si el precio neto cae por debajo del costo real de equilibrio.
 
 ### C-03 — Corridas, cabezales simultáneos y tiempo en formato `hh:mm:ss`
 1. Cada línea de diseño en una cotización permite definir cuántos **cabezales usados** ($H_{\text{usados}} \ge 1$) intervienen y si **trabajan simultáneamente** (`simultaneous_heads: bool`).
@@ -90,9 +95,10 @@
    $$\text{Consumo pellón/pieza (cm}^2\text{)} = \text{Ancho}_{\text{corte}} \times \text{Alto}_{\text{corte}} \times \text{Capas} \times \left(1 + \frac{\text{Desperdicio \%}}{100}\right)$$
    pudiendo sugerirse automáticamente $\text{Ancho}_{\text{corte}} = \text{Ancho}_{\text{diseño}} + 2 \times \text{Holgura}_{\text{cm}}$ y $\text{Alto}_{\text{corte}} = \text{Alto}_{\text{diseño}} + 2 \times \text{Holgura}_{\text{cm}}$, o editarse libremente según el aro/recorte real.
 
-### C-07 — Tabulador automático de costos y precios por cantidad
-1. Para cada diseño de la cotización, el sistema calcula y muestra una tabla comparativa para una lista configurable de cantidades (ej. `1, 2, 3, 4, 6, 10, 12, 24, 50, 100` piezas, incluyendo siempre la cantidad cotizada actual $Q$).
-2. Cada fila del tabulador muestra: Piezas, Corridas, Minutos de taller, **Costo Real unitario y total (Equilibrio)**, **Precio unitario y total Escenario Mínimo**, **Precio unitario y total Escenario Deseado**, y precio con IVA cuando aplique.
+### C-07 — Costos y precios por diseño para la cantidad cotizada
+1. El sistema calcula costos y precios usando la cantidad capturada para cada diseño de la cotización; no genera listas de cantidades hipotéticas.
+2. Una sola tabla muestra una fila por diseño con su cantidad, corridas, minutos de taller, **Costo Real unitario y total (Equilibrio)**, **Precio base unitario del Escenario Deseado**, **descuento máximo permitido para ese diseño**, **descuento aplicado**, y **precio final unitario y total**, con IVA cuando aplique.
+3. El descuento general del pedido se limita al menor máximo disponible entre los diseños. Si el porcentaje solicitado excede ese límite, se ajusta al máximo permitido y la interfaz lo indica.
 
 ### C-08 — Estado de certeza de costos, financiamiento y advertencias
 1. Cada renglón de gasto mensual y material incluye un campo `Estado` (`Confirmado`, `Estimado`, `Pendiente`) y una `Nota / Vigencia` opcional (ej. vigencia del financiamiento de máquina).
@@ -108,15 +114,16 @@
 2. En cada cotización existe un interruptor **"Agregar IVA"** (con porcentaje editable como excepción si se requiere) que calcula `subtotal`, `iva` y `total_con_iva`, reflejándolo tanto en pantalla como en los PDFs (cliente e interno).
 
 ### C-10 — Persistencia completa en SQLite sin reinyección de datos borrados
-1. `configuracion_app` almacena gastos, metas (`min`, `desired`, escenario activo), capacidad, materiales, tramos de margen, cantidades del tabulador, holgura de pellón, merma de hilo, categorías de diseño, plantillas de costos directos e impuestos.
+1. `configuracion_app` almacena gastos, metas (`min`, `desired`, escenario activo), capacidad, materiales, tramos de margen, holgura de pellón, merma de hilo, plantillas de costos directos e impuestos.
 2. Si existe una configuración guardada en SQLite y el usuario dejó vacía alguna tabla opcional o puso `$0.00`, el sistema **no** reinyecta los renglones semilla del código.
+3. Las categorías de diseño se administran como registros persistentes con código generado, edición, archivado y eliminación. Una categoría relacionada con diseños no se elimina definitivamente; se archiva para conservar sus códigos históricos.
 
 ### C-11 — Excepciones por cotización y aislamiento de snapshots históricos
-1. El Cotizador trabaja sobre una **copia de trabajo propia de la cotización** inicializada desde la Configuración General vigente, permitiendo hacer excepciones puntuales para ese pedido (cabezales, simultaneidad, tiempos, escenario, margen, costos directos, IVA) sin sobrescribir la Configuración General.
+1. El Cotizador trabaja sobre una **copia de trabajo propia de la cotización** inicializada desde la Configuración General vigente, permitiendo hacer excepciones puntuales para ese pedido (cabezales, simultaneidad, tiempos, metas, margen, costos directos, IVA) sin sobrescribir la Configuración General. Las cotizaciones nuevas toman la meta deseada como base de precio y usan la meta mínima para limitar descuentos.
 2. Abrir una cotización desde el Historial restaura únicamente el contexto de esa cotización desde su snapshot y **nunca contamina** la Configuración General ni cotizaciones nuevas subsecuentes (`Nueva cotización` recarga siempre los valores vigentes de SQLite).
 
 ### C-12 — Motor de cálculo desacoplado de Streamlit
-1. Toda la lógica de cálculo financiero, materiales, pellón, Wilcom, tabulador por volumen, validaciones y armado de payload vive en `services/quote_calculations.py` operando sobre estructuras estándar de Python (con adaptadores opcionales para `pandas.DataFrame`), permitiendo su uso idéntico desde Streamlit, pruebas unitarias puras o herramientas de terminal conectadas a `cotizaciones.db`.
+1. Toda la lógica de cálculo financiero, materiales, pellón, Wilcom, precios por diseño y cantidad, validaciones y armado de payload vive en `services/quote_calculations.py` operando sobre estructuras estándar de Python (con adaptadores opcionales para `pandas.DataFrame`), permitiendo su uso idéntico desde Streamlit, pruebas unitarias puras o herramientas de terminal conectadas a `cotizaciones.db`.
 
 ---
 

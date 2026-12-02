@@ -46,6 +46,17 @@ def init_database():
             )
         """)
         connection.execute("""
+            CREATE TABLE IF NOT EXISTS diseno_categorias (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                codigo TEXT NOT NULL UNIQUE,
+                nombre TEXT NOT NULL,
+                nombre_normalizado TEXT NOT NULL UNIQUE,
+                activo INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+        connection.execute("""
             CREATE TABLE IF NOT EXISTS disenos (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 codigo TEXT NOT NULL UNIQUE,
@@ -83,6 +94,7 @@ def init_database():
                 connection.execute(
                     f"ALTER TABLE disenos ADD COLUMN {column} {declaration}"
                 )
+        _seed_design_categories(connection)
         _migrate_design_identifiers(connection)
         connection.execute("""
             CREATE TABLE IF NOT EXISTS diseno_imagenes (
@@ -129,24 +141,45 @@ def _normalize_subcategory_name(name):
     )
 
 
-def _available_design_categories(connection):
-    categories = dict(DESIGN_CATEGORIES)
-    row = connection.execute(
+def _seed_design_categories(connection):
+    category_count = connection.execute(
+        "SELECT COUNT(*) FROM diseno_categorias"
+    ).fetchone()[0]
+    if category_count:
+        return
+
+    configuration_row = connection.execute(
         "SELECT data_json FROM configuracion_app WHERE id = 1"
     ).fetchone()
-    if row:
-        try:
-            stored = json.loads(row[0])
-            custom = stored.get("design_categories")
-            if isinstance(custom, dict):
-                for code, label in custom.items():
-                    code_str = str(code).strip()
-                    label_str = str(label).strip()
-                    if code_str and label_str:
-                        categories[code_str] = label_str
-        except (ValueError, TypeError):
-            pass
-    return categories
+    categories = DESIGN_CATEGORIES
+    if configuration_row:
+        configuration = json.loads(configuration_row[0])
+        configured_categories = configuration.get("design_categories")
+        if isinstance(configured_categories, dict) and configured_categories:
+            categories = configured_categories
+
+    now = datetime.now().isoformat(timespec="seconds")
+    for code, label in categories.items():
+        code = str(code).strip()
+        label = str(label).strip()
+        normalized_name = _normalize_subcategory_name(label)
+        if code and normalized_name:
+            connection.execute(
+                """
+                INSERT INTO diseno_categorias
+                    (codigo, nombre, nombre_normalizado, activo,
+                     created_at, updated_at)
+                VALUES (?, ?, ?, 1, ?, ?)
+                """,
+                (code, label, normalized_name, now, now),
+            )
+
+
+def _available_design_categories(connection):
+    rows = connection.execute(
+        "SELECT codigo, nombre FROM diseno_categorias"
+    ).fetchall()
+    return {str(code): str(name) for code, name in rows}
 
 
 def _migrate_design_identifiers(connection):

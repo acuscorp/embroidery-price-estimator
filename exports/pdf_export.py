@@ -140,12 +140,12 @@ def build_quote_pdfs(quote, margin_tiers=None):
         ])
 
         eq_unit = item.get("breakeven_unit", item.get("cost_unit", 0.0))
-        min_unit = item.get("min_price_unit", item["price_unit"]) * vat_factor
-        des_unit = item.get("desired_price_unit", item["price_unit"]) * vat_factor
+        max_discount_pct = int(item.get("max_discount_pct", 0))
         design_lines_internal.extend([
             f"{description} | {item['cantidad']} pzas | {dimensions}",
-            f"  Tu costo/pza: ${eq_unit:,.2f} | Min/pza: ${min_unit:,.2f} | "
-            f"Deseado/pza: ${des_unit:,.2f} | Neto linea: ${net_sub:,.2f}",
+            f"  Tu costo/pza: ${eq_unit:,.2f} | Precio base/pza: "
+            f"${gross_unit * vat_factor:,.2f} | Descuento maximo: "
+            f"{max_discount_pct}% | Neto linea: ${net_sub:,.2f}",
         ])
 
     contact_parts = [
@@ -177,8 +177,8 @@ def build_quote_pdfs(quote, margin_tiers=None):
     eq_total = float(
         quote.get("costo_equilibrio_total", quote.get("costo_total", 0.0))
     )
-    min_ref = float(quote.get("precio_minimo_sin_iva", subtotal_sin_iva)) * vat_factor
-    des_ref = float(quote.get("precio_deseado_sin_iva", subtotal_sin_iva)) * vat_factor
+    max_discount_pct = int(quote.get("descuento_maximo_pct", 0))
+    max_discount_amount = float(quote.get("descuento_maximo_importe", 0.0))
 
     margin_label = f"+{margin_pct_int}%" if apply_margin and margin_pct_int > 0 else "Desactivado (0%)"
     discount_label = f"-{discount_pct_int}%" if has_discount else "Desactivado (0%)"
@@ -198,12 +198,13 @@ def build_quote_pdfs(quote, margin_tiers=None):
         "DISENOS COTIZADOS",
         *design_lines_internal,
         "",
-        "COSTOS Y ESCENARIOS",
+        "COSTOS Y LIMITE DE DESCUENTO",
         f"Tu costo real de equilibrio (meta $0): ${eq_total:,.2f}",
         f"Materiales directos: ${quote['materiales']:,.2f}",
         f"Otros costos directos: ${quote['otros_directos']:,.2f}",
-        f"Referencia Escenario Minimo: ${min_ref:,.2f}",
-        f"Referencia Escenario Deseado: ${des_ref:,.2f}",
+        f"Precio base: ${gross_before_discount:,.2f}",
+        f"Descuento maximo (meta minima): {max_discount_pct}% "
+        f"(${max_discount_amount:,.2f} sin IVA)",
         "",
         "RESULTADO DE VENTA",
         *(

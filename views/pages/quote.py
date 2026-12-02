@@ -1,6 +1,7 @@
 import copy
 from datetime import date, datetime
 import json
+import sqlite3
 
 import pandas as pd
 import streamlit as st
@@ -12,6 +13,7 @@ from repositories.configuration_repository import (
     DATA_STATUS_OPTIONS,
     MATERIAL_COLUMNS,
     MONTHLY_COST_COLUMNS,
+    get_design_categories,
     with_default_configuration,
 )
 from repositories.quote_repository import (
@@ -21,7 +23,6 @@ from repositories.quote_repository import (
 )
 from services.quote_calculations import (
     calculate_multi_design_quote,
-    calculate_volume_schedule,
     collect_data_certainty_notices,
     minutes_to_hms,
     validate_quote,
@@ -40,7 +41,6 @@ from views.configuration.margin import render_quote_adjustments_config
 from views.configuration.order import render_order_config
 from views.configuration.state import (
     load_resolved_configuration,
-    parse_quantities_text,
 )
 
 
@@ -70,7 +70,6 @@ def _fresh_quote_context(base_config=None):
         "extra_margin_pct_default": int(cfg["extra_margin_pct_default"]),
         "apply_discount_default": bool(cfg["apply_discount_default"]),
         "discount_pct_default": int(cfg["discount_pct_default"]),
-        "volume_quantities": list(cfg["volume_quantities"]),
         "direct_cost_templates": copy.deepcopy(cfg["direct_cost_templates"]),
         "vat_rate_pct": float(cfg["vat_rate_pct"]),
         "apply_vat_default": bool(cfg["apply_vat_default"]),
@@ -108,9 +107,6 @@ def _ensure_quote_context():
         st.session_state["quote_discount_pct"] = ctx["discount_pct_default"]
         st.session_state["quote_apply_vat"] = ctx["apply_vat_default"]
         st.session_state["quote_vat_rate_pct"] = ctx["vat_rate_pct"]
-        st.session_state["quote_volume_quantities_text"] = ", ".join(
-            str(q) for q in ctx["volume_quantities"]
-        )
     return st.session_state["quote_ctx"]
 
 
@@ -183,7 +179,6 @@ def _restore_quote():
             "thread_waste_pct_default": widget_values.get(
                 "thread_waste_pct_default"
             ),
-            "volume_quantities": widget_values.get("volume_quantities"),
             "vat_rate_pct": widget_values.get(
                 "vat_rate_pct", loaded.get("iva_pct", 16.0)
             ),
@@ -229,10 +224,6 @@ def _restore_quote():
         st.session_state["quote_vat_rate_pct"] = float(
             widget_values.get("vat_rate_pct", loaded.get("iva_pct", 16.0))
         )
-        st.session_state["quote_volume_quantities_text"] = ", ".join(
-            str(q) for q in ctx["volume_quantities"]
-        )
-
         delivery_val = widget_values.get(
             "delivery_date", loaded.get("fecha_entrega")
         )
@@ -445,15 +436,22 @@ def _restore_quote():
 
 
 def _render_quote_scenario_and_overrides(ctx):
-    st.subheader("Escenario de meta y excepciones para esta cotización")
+    st.subheader("Metas de cotización y excepciones")
     scen_cols = st.columns(4)
+    historical_quote = bool(
+        st.session_state.get("quote_loaded_from_history", False)
+    )
     with scen_cols[0]:
-        scenario = st.selectbox(
-            "Escenario para cotizar al cliente",
-            options=list(SCENARIO_LABELS),
-            format_func=lambda key: SCENARIO_LABELS[key],
-            key="quote_scenario_selector",
-        )
+        if historical_quote:
+            scenario = st.selectbox(
+                "Escenario guardado",
+                options=list(SCENARIO_LABELS),
+                format_func=lambda key: SCENARIO_LABELS[key],
+                key="quote_scenario_selector",
+            )
+        else:
+            scenario = "deseado"
+            st.metric("Escenario base del precio", "Deseado")
     with scen_cols[1]:
         goal_min = st.number_input(
             "Meta Mínima ($/mes)",
@@ -471,7 +469,7 @@ def _render_quote_scenario_and_overrides(ctx):
             key="quote_goal_desired_input",
         )
     with scen_cols[3]:
-        if scenario == "personalizado":
+        if scenario == "personalizado" and historical_quote:
             custom_goal = st.number_input(
                 "Meta personalizada ($/mes)",
                 min_value=0.0,
@@ -483,7 +481,7 @@ def _render_quote_scenario_and_overrides(ctx):
             custom_goal = (
                 goal_min if scenario == "minimo" else goal_desired
             )
-            st.metric("Meta aplicada en tarifa", f"${custom_goal:,.2f}")
+            st.metric("Meta usada como base", f"${custom_goal:,.2f}")
 
     ctx["active_goal_scenario"] = scenario
     ctx["monthly_goal_min"] = float(goal_min)
@@ -598,7 +596,19 @@ def _build_quote_payload(
     apply_margin = bool(adjustments["apply_extra_margin"])
     eff_margin_pct = int(adjustments["extra_margin_pct"]) if apply_margin else 0
     apply_discount = bool(adjustments["apply_discount"])
-    eff_discount_pct = int(adjustments["discount_pct"]) if apply_discount else 0
+    eff_discount_pct = (
+        min(
+            int(item.get("descuento_pct", 0))
+            for item in design_items
+        )
+        if apply_discount and design_items
+        else 0
+    )
+    max_discount_pct = (
+        min(int(item.get("max_discount_pct", 0)) for item in design_items)
+        if design_items
+        else 0
+    )
 
     apply_vat = bool(order.get("apply_vat", False))
     vat_rate_pct = float(order.get("vat_rate_pct", 16.0))
@@ -661,6 +671,10 @@ def _build_quote_payload(
         "margen_pct": float(eff_margin_pct),
         "aplica_descuento": apply_discount,
         "descuento_pct": float(eff_discount_pct),
+        "descuento_maximo_pct": float(max_discount_pct),
+        "descuento_maximo_importe": (
+            gross_before_discount * max_discount_pct / 100.0
+        ),
         "subtotal_antes_descuento": gross_before_discount,
         "descuento_importe": discount_amount,
         "subtotal_sin_iva": subtotal_sin_iva,
@@ -743,33 +757,47 @@ def render_quote_page():
     extras, extras_total = get_direct_cost_config(
         templates=ctx["direct_cost_templates"]
     )
+    base_items, _, _ = calculate_multi_design_quote(
+        design_items,
+        materials,
+        extras_total,
+        financial,
+        default_heads=order["heads"],
+        default_simultaneous=order["machine_heads_note"],
+        order_manual_out_minutes=order["order_manual_out_minutes"],
+    )
+    max_discount_pct = min(
+        (item["max_discount_pct"] for item in base_items),
+        default=0,
+    )
     adjustments = render_quote_adjustments_config(
         default_apply_margin=ctx["apply_extra_margin_default"],
         default_margin_pct=ctx["extra_margin_pct_default"],
         default_apply_discount=ctx["apply_discount_default"],
         default_discount_pct=ctx["discount_pct_default"],
+        max_discount_pct=max_discount_pct,
     )
 
-    calculated_items, material_detail, materials_total = (
-        calculate_multi_design_quote(
-            design_items,
-            materials,
-            extras_total,
-            financial,
-            default_heads=order["heads"],
-            default_simultaneous=order["machine_heads_note"],
-            order_manual_out_minutes=order["order_manual_out_minutes"],
-            apply_extra_margin=adjustments["apply_extra_margin"],
-            extra_margin_pct=adjustments["extra_margin_pct"],
-            apply_discount=adjustments["apply_discount"],
-            discount_pct=adjustments["discount_pct"],
-        )
+    calculated_items, material_detail, materials_total = calculate_multi_design_quote(
+        design_items,
+        materials,
+        extras_total,
+        financial,
+        default_heads=order["heads"],
+        default_simultaneous=order["machine_heads_note"],
+        order_manual_out_minutes=order["order_manual_out_minutes"],
+        apply_extra_margin=adjustments["apply_extra_margin"],
+        extra_margin_pct=adjustments["extra_margin_pct"],
+        apply_discount=adjustments["apply_discount"],
+        discount_pct=adjustments["discount_pct"],
     )
 
+    active_category_ids = set(get_design_categories())
     designs_complete = bool(design_items) and all(
         item["nombre"].strip()
+        and item.get("category_id") in active_category_ids
         and item["subcategory_id"] is not None
-        and item["codigo"].startswith(
+        and str(item.get("codigo", "")).startswith(
             f"{item['category_id']}-{item['subcategory_id']:04d}-"
         )
         and item["ancho_cm"] > 0
@@ -781,110 +809,57 @@ def render_quote_page():
         1.0 + (order["vat_rate_pct"] / 100.0) if order["apply_vat"] else 1.0
     )
 
-    st.header("Resultado comparativo por diseño")
-    display = pd.DataFrame([
+    st.subheader("Costos y precios por diseño")
+    design_prices = pd.DataFrame([
         {
-            "Código": item["codigo"],
-            "Diseño": item["nombre"] or "Sin nombre",
+            "Diseño": f"{item['codigo']} · {item['nombre'] or 'Sin nombre'}",
             "Piezas": item["cantidad"],
-            "Cab. ef.": item["effective_heads"],
             "Corridas": item["runs"],
-            "Min taller": item["shop_minutes"],
-            "Materiales ($)": item["materiales_total"],
+            "Minutos taller": item["shop_minutes"],
             "Tu costo / pza ($)": item["breakeven_unit"],
-            "Mínimo / pza ($)": item["min_price_unit"] * vat_factor,
-            "Deseado / pza ($)": item["desired_price_unit"] * vat_factor,
-            "Precio cotizado / pza ($)": item["price_unit"] * vat_factor,
+            "Tu costo total ($)": item["breakeven_total"],
+            "Precio base / pza ($)": item["gross_price_unit"] * vat_factor,
+            "Descuento máximo (%)": item["max_discount_pct"],
+            "Descuento aplicado (%)": item["descuento_pct"],
+            "Precio final / pza ($)": item["price_unit"] * vat_factor,
             "Importe línea ($)": item["price_total"] * vat_factor,
         }
         for item in calculated_items
     ])
-    st.dataframe(
-        display,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Min taller": st.column_config.NumberColumn(format="%.2f"),
-            "Materiales ($)": st.column_config.NumberColumn(format="$%.2f"),
-            "Tu costo / pza ($)": st.column_config.NumberColumn(format="$%.2f"),
-            "Mínimo / pza ($)": st.column_config.NumberColumn(format="$%.2f"),
-            "Deseado / pza ($)": st.column_config.NumberColumn(format="$%.2f"),
-            "Precio cotizado / pza ($)": st.column_config.NumberColumn(
-                format="$%.2f"
-            ),
-            "Importe línea ($)": st.column_config.NumberColumn(format="$%.2f"),
-        },
-    )
-
-    st.subheader("Tabulador de tu costo y precios por cantidad")
-    vol_text = st.text_input(
-        "Cantidades a simular en el tabulador",
-        key="quote_volume_quantities_text",
-        help="Separa las cantidades con coma, ej. 1, 2, 3, 4, 6, 10, 12, 24, 50, 100.",
-    )
-    try:
-        sim_quantities = parse_quantities_text(
-            vol_text, fallback=ctx["volume_quantities"]
+    if calculated_items:
+        st.dataframe(
+            design_prices,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Piezas": st.column_config.NumberColumn(format="%d"),
+                "Corridas": st.column_config.NumberColumn(format="%d"),
+                "Minutos taller": st.column_config.NumberColumn(format="%.2f"),
+                "Tu costo / pza ($)": st.column_config.NumberColumn(
+                    format="$%.2f"
+                ),
+                "Tu costo total ($)": st.column_config.NumberColumn(
+                    format="$%.2f"
+                ),
+                "Precio base / pza ($)": st.column_config.NumberColumn(
+                    format="$%.2f"
+                ),
+                "Descuento máximo (%)": st.column_config.NumberColumn(
+                    format="%.0f%%"
+                ),
+                "Descuento aplicado (%)": st.column_config.NumberColumn(
+                    format="%.0f%%"
+                ),
+                "Precio final / pza ($)": st.column_config.NumberColumn(
+                    format="$%.2f"
+                ),
+                "Importe línea ($)": st.column_config.NumberColumn(
+                    format="$%.2f"
+                ),
+            },
         )
-    except ValueError as err:
-        st.warning(str(err))
-        sim_quantities = list(ctx["volume_quantities"])
-
-    for idx, item in enumerate(calculated_items, start=1):
-        label = item["nombre"] or f"Diseño {idx}"
-        with st.expander(
-            f"Tabulador por volumen — {item['codigo'] or 'Sin código'} · {label}",
-            expanded=(idx == 1),
-        ):
-            schedule_df = calculate_volume_schedule(
-                item,
-                materials,
-                financial,
-                None,
-                sim_quantities,
-                default_heads=order["heads"],
-                default_simultaneous=order["machine_heads_note"],
-                fixed_direct_cost=item["otros_directos_asignados"],
-                order_manual_minutes=order["order_manual_out_minutes"]
-                / max(1, len(calculated_items)),
-                apply_extra_margin=adjustments["apply_extra_margin"],
-                extra_margin_pct=adjustments["extra_margin_pct"],
-                apply_discount=adjustments["apply_discount"],
-                discount_pct=adjustments["discount_pct"],
-                apply_vat=order["apply_vat"],
-                vat_rate_pct=order["vat_rate_pct"],
-            )
-            st.dataframe(
-                schedule_df,
-                use_container_width=True,
-                hide_index=True,
-                column_config={
-                    "Minutos taller": st.column_config.NumberColumn(
-                        format="%.2f"
-                    ),
-                    "Materiales ($)": st.column_config.NumberColumn(
-                        format="$%.2f"
-                    ),
-                    "Tu costo / pza ($)": st.column_config.NumberColumn(
-                        format="$%.2f"
-                    ),
-                    "Tu costo total ($)": st.column_config.NumberColumn(
-                        format="$%.2f"
-                    ),
-                    "Precio Mínimo / pza ($)": st.column_config.NumberColumn(
-                        format="$%.2f"
-                    ),
-                    "Total Mínimo ($)": st.column_config.NumberColumn(
-                        format="$%.2f"
-                    ),
-                    "Precio Deseado / pza ($)": st.column_config.NumberColumn(
-                        format="$%.2f"
-                    ),
-                    "Total Deseado ($)": st.column_config.NumberColumn(
-                        format="$%.2f"
-                    ),
-                },
-            )
+    else:
+        st.info("Agrega un diseño para ver sus costos y precios.")
 
     with st.expander("Desglose técnico completo de materiales, tiempos y otros costos directos"):
         total_machine_min = sum(i["machine_minutes"] for i in calculated_items)
@@ -946,14 +921,14 @@ def render_quote_page():
         f"${quote['costo_equilibrio_unitario']:,.2f} / pza",
     )
     summary_cols[2].metric(
-        "Referencia Escenario Mínimo",
-        f"${quote['precio_minimo_sin_iva'] * vat_factor:,.2f}",
-        f"${(quote['precio_minimo_sin_iva'] * vat_factor) / quote['cantidad']:,.2f} / pza",
+        "Precio base",
+        f"${quote['subtotal_antes_descuento'] * vat_factor:,.2f}",
+        f"${(quote['subtotal_antes_descuento'] * vat_factor) / quote['cantidad']:,.2f} / pza",
     )
     summary_cols[3].metric(
-        "Referencia Escenario Deseado",
-        f"${quote['precio_deseado_sin_iva'] * vat_factor:,.2f}",
-        f"${(quote['precio_deseado_sin_iva'] * vat_factor) / quote['cantidad']:,.2f} / pza",
+        "Límite de descuento",
+        f"{quote['descuento_maximo_pct']:.0f}%",
+        f"${quote['descuento_maximo_importe']:,.2f} sin IVA",
     )
 
     has_discount_active = (
@@ -1059,7 +1034,6 @@ def render_quote_page():
             "discount_pct": adjustments["discount_pct"],
             "backing_margin_cm_per_side": ctx["backing_margin_cm_per_side"],
             "thread_waste_pct_default": ctx["thread_waste_pct_default"],
-            "volume_quantities": sim_quantities,
             "apply_vat": order["apply_vat"],
             "vat_rate_pct": order["vat_rate_pct"],
             "quote_footer_note": ctx["quote_footer_note"],
@@ -1100,9 +1074,27 @@ def render_quote_page():
                 missing_requirements.append(
                     f"Escribir el nombre del diseño {index}."
                 )
+            if not item.get("category_id"):
+                missing_requirements.append(
+                    f"Seleccionar la categoría del diseño {index}."
+                )
+            elif item.get("category_id") not in active_category_ids:
+                missing_requirements.append(
+                    f"La categoría del diseño {index} está archivada; "
+                    "reactívala o selecciona otra categoría."
+                )
             if item["subcategory_id"] is None:
                 missing_requirements.append(
                     f"Seleccionar la subcategoría del diseño {index}."
+                )
+            elif item.get("category_id") and not str(
+                item.get("codigo", "")
+            ).startswith(
+                f"{item['category_id']}-{item['subcategory_id']:04d}-"
+            ):
+                missing_requirements.append(
+                    f"El código del diseño {index} no coincide con su "
+                    "categoría y subcategoría; vuelve a seleccionar ambas."
                 )
             if item["ancho_cm"] <= 0 or item["alto_cm"] <= 0:
                 missing_requirements.append(
@@ -1118,40 +1110,48 @@ def render_quote_page():
         disabled=bool(missing_requirements),
         key="save_quote",
     ):
-        resolved_client_id = order["client_id"]
-        if resolved_client_id is None and order.get("auto_register_client"):
-            resolved_client_id = create_client(order["client_snapshot"])
-            snapshot["client_id"] = resolved_client_id
-            if isinstance(snapshot.get("cliente_snapshot"), dict):
-                snapshot["cliente_snapshot"]["id"] = resolved_client_id
+        try:
+            resolved_client_id = order["client_id"]
+            if resolved_client_id is None and order.get("auto_register_client"):
+                resolved_client_id = create_client(order["client_snapshot"])
+                snapshot["client_id"] = resolved_client_id
+                if isinstance(snapshot.get("cliente_snapshot"), dict):
+                    snapshot["cliente_snapshot"]["id"] = resolved_client_id
 
-        saved_quote_id = save_quote(
-            folio,
-            order["client_name"].strip(),
-            order["client_phone"].strip(),
-            order["client_email"].strip(),
-            order["quote_status"],
-            order["delivery_date"],
-            snapshot,
-            client_id=resolved_client_id,
-        )
-        saved_quote = get_quote(saved_quote_id)
-        folio = saved_quote["folio"]
-        message = (
-            f"Cotización actualizada con folio {folio}."
-            if updating
-            else f"Cotización guardada con folio {folio}."
-        )
-        st.session_state["pending_quote_load"] = json.loads(
-            saved_quote["datos_json"]
-        )
-        st.session_state["pending_quote_folio"] = folio
-        st.session_state["quote_saved_message"] = message
-        if updating:
-            st.session_state["quote_confirmation_key_to_reset"] = (
-                f"confirm_update_quote_{folio}"
+            saved_quote_id = save_quote(
+                folio,
+                order["client_name"].strip(),
+                order["client_phone"].strip(),
+                order["client_email"].strip(),
+                order["quote_status"],
+                order["delivery_date"],
+                snapshot,
+                client_id=resolved_client_id,
             )
-        st.rerun()
+            saved_quote = get_quote(saved_quote_id)
+            if saved_quote is None:
+                raise ValueError(
+                    "La cotización se guardó, pero no se pudo volver a leer."
+                )
+        except (ValueError, sqlite3.Error) as error:
+            st.error(f"No se pudo guardar la cotización: {error}")
+        else:
+            folio = saved_quote["folio"]
+            message = (
+                f"Cotización actualizada con folio {folio}."
+                if updating
+                else f"Cotización guardada con folio {folio}."
+            )
+            st.session_state["pending_quote_load"] = json.loads(
+                saved_quote["datos_json"]
+            )
+            st.session_state["pending_quote_folio"] = folio
+            st.session_state["quote_saved_message"] = message
+            if updating:
+                st.session_state["quote_confirmation_key_to_reset"] = (
+                    f"confirm_update_quote_{folio}"
+                )
+            st.rerun()
     if missing_requirements:
         st.caption("Para habilitar el guardado falta:")
         for requirement in missing_requirements:

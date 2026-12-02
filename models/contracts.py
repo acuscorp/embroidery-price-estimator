@@ -38,6 +38,8 @@ class ClientSnapshot:
     company: str = ""
     phone: str = ""
     email: str = ""
+    address: str = ""
+    notes: str = ""
 
 
 @dataclass(frozen=True)

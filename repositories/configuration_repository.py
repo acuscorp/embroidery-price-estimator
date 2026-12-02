@@ -1,6 +1,7 @@
 import copy
 import json
 import sqlite3
+import unicodedata
 from datetime import datetime
 
 from models.designs import DESIGN_CATEGORIES
@@ -355,11 +356,28 @@ def get_configuration():
     return json.loads(row[0]) if row else None
 
 
-def get_design_categories():
-    try:
-        stored = get_configuration()
-    except sqlite3.Error:
-        stored = None
+def get_design_categories(include_archived=False):
+    with sqlite3.connect(quote_repository.DB_PATH) as connection:
+        table_exists = connection.execute(
+            """
+            SELECT 1 FROM sqlite_master
+            WHERE type = 'table' AND name = 'diseno_categorias'
+            """
+        ).fetchone()
+        if table_exists:
+            query = "SELECT codigo, nombre FROM diseno_categorias"
+            if not include_archived:
+                query += " WHERE activo = 1"
+            return dict(connection.execute(query).fetchall())
+        configuration_table_exists = connection.execute(
+            """
+            SELECT 1 FROM sqlite_master
+            WHERE type = 'table' AND name = 'configuracion_app'
+            """
+        ).fetchone()
+        if not configuration_table_exists:
+            return copy.deepcopy(DESIGN_CATEGORIES)
+    stored = get_configuration()
     return with_default_configuration(stored)["design_categories"]
 
 
@@ -382,6 +400,33 @@ def save_configuration(configuration):
             """,
             (serialized, now),
         )
+        categories = configuration.get("design_categories")
+        if isinstance(categories, dict):
+            for code, label in categories.items():
+                code_str = str(code).strip()
+                label_str = str(label).strip()
+                normalized = unicodedata.normalize(
+                    "NFKD", label_str.casefold()
+                )
+                normalized = "".join(
+                    character
+                    for character in normalized
+                    if not unicodedata.combining(character)
+                )
+                if code_str and normalized:
+                    connection.execute(
+                        """
+                        INSERT INTO diseno_categorias
+                            (codigo, nombre, nombre_normalizado, activo,
+                             created_at, updated_at)
+                        VALUES (?, ?, ?, 1, ?, ?)
+                        ON CONFLICT(codigo) DO UPDATE SET
+                            nombre = excluded.nombre,
+                            nombre_normalizado = excluded.nombre_normalizado,
+                            updated_at = excluded.updated_at
+                        """,
+                        (code_str, label_str, normalized, now, now),
+                    )
         connection.commit()
 
 

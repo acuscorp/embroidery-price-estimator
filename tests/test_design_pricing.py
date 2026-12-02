@@ -8,6 +8,7 @@ except ImportError:
 from repositories.configuration_repository import DEFAULT_CONFIGURATION
 from services.quote_calculations import (
     apply_general_adjustments,
+    calculate_max_discount_pct,
     calculate_design_line,
     calculate_financials,
     calculate_multi_design_quote,
@@ -122,20 +123,29 @@ class DesignPricingTests(unittest.TestCase):
         # 1 pieza: 1 corrida (11m55s) + 15m fuera de ciclo = 26.9167 min
         self.assertEqual(by_qty[1]["Corridas"], 1)
         self.assertAlmostEqual(by_qty[1]["Tu costo / pza ($)"], 19.24, places=2)
-        self.assertAlmostEqual(by_qty[1]["Precio Mínimo / pza ($)"], 103.11, places=2)
-        self.assertAlmostEqual(by_qty[1]["Precio Deseado / pza ($)"], 131.87, places=2)
+        self.assertAlmostEqual(
+            by_qty[1]["Precio base / pza ($)"], 131.87, places=2
+        )
+        self.assertEqual(by_qty[1]["Descuento máximo (%)"], 21)
+        self.assertAlmostEqual(
+            by_qty[1]["Precio final / pza ($)"], 131.87, places=2
+        )
 
         # 2 piezas simultáneas: misma corrida, costo por pieza cae a la mitad + material
         self.assertEqual(by_qty[2]["Corridas"], 1)
         self.assertAlmostEqual(by_qty[2]["Tu costo / pza ($)"], 9.96, places=2)
-        self.assertAlmostEqual(by_qty[2]["Precio Mínimo / pza ($)"], 51.90, places=2)
-        self.assertAlmostEqual(by_qty[2]["Precio Deseado / pza ($)"], 66.28, places=2)
+        self.assertAlmostEqual(
+            by_qty[2]["Precio base / pza ($)"], 66.28, places=2
+        )
+        self.assertEqual(by_qty[2]["Descuento máximo (%)"], 21)
 
         # 10 piezas: 5 corridas + 15m fuera de ciclo = 74.5833 min (dentro de ciclo no duplica)
         self.assertEqual(by_qty[10]["Corridas"], 5)
         self.assertAlmostEqual(by_qty[10]["Tu costo / pza ($)"], 5.83, places=2)
-        self.assertAlmostEqual(by_qty[10]["Precio Mínimo / pza ($)"], 29.07, places=2)
-        self.assertAlmostEqual(by_qty[10]["Precio Deseado / pza ($)"], 37.04, places=2)
+        self.assertAlmostEqual(
+            by_qty[10]["Precio base / pza ($)"], 37.04, places=2
+        )
+        self.assertEqual(by_qty[10]["Descuento máximo (%)"], 21)
 
         # Con IVA 16% activado
         vat_schedule = _records(
@@ -150,8 +160,8 @@ class DesignPricingTests(unittest.TestCase):
             )
         )
         self.assertAlmostEqual(
-            vat_schedule[0]["Total Deseado ($)"],
-            by_qty[10]["Total Deseado ($)"] * 1.16,
+            vat_schedule[0]["Total final ($)"],
+            by_qty[10]["Total final ($)"] * 1.16,
             places=2,
         )
 
@@ -171,17 +181,41 @@ class DesignPricingTests(unittest.TestCase):
         )
         adj_by_qty = {row["Piezas"]: row for row in adj_schedule}
         self.assertAlmostEqual(
-            adj_by_qty[1]["Total Deseado ($)"],
-            by_qty[1]["Total Deseado ($)"] * 1.10 * 0.80,
+            adj_by_qty[1]["Total final ($)"],
+            by_qty[1]["Total final ($)"] * 1.10 * 0.80,
             places=2,
         )
         self.assertAlmostEqual(
-            adj_by_qty[10]["Total Deseado ($)"],
-            by_qty[10]["Total Deseado ($)"] * 1.10 * 0.80,
+            adj_by_qty[10]["Total final ($)"],
+            by_qty[10]["Total final ($)"] * 1.10 * 0.80,
             places=2,
         )
 
-    def test_general_markup_option_a_and_below_breakeven_discount_warning(self):
+        capped_schedule = _records(
+            calculate_volume_schedule(
+                design_item,
+                catalog,
+                financial,
+                None,
+                [10],
+                apply_discount=True,
+                discount_pct=99,
+            )
+        )
+        self.assertEqual(capped_schedule[0]["Descuento aplicado (%)"], 21)
+        self.assertAlmostEqual(
+            capped_schedule[0]["Precio final / pza ($)"],
+            by_qty[10]["Precio base / pza ($)"] * 0.79,
+            places=2,
+        )
+
+    def test_maximum_discount_respects_minimum_price_floor(self):
+        self.assertEqual(calculate_max_discount_pct(80.0, 100.0), 20)
+        self.assertEqual(calculate_max_discount_pct(100.0, 100.0), 0)
+        self.assertEqual(calculate_max_discount_pct(110.0, 100.0), 0)
+        self.assertEqual(calculate_max_discount_pct(0.0, 100.0), 99)
+
+    def test_quote_discount_is_capped_at_minimum_goal(self):
         adj = apply_general_adjustments(100.0, quantity=2, extra_margin_pct=10, discount_pct=10)
         self.assertAlmostEqual(adj["gross_total"], 110.0)
         self.assertAlmostEqual(adj["discount_amount"], 11.0)
@@ -206,6 +240,34 @@ class DesignPricingTests(unittest.TestCase):
             apply_discount=True,
             discount_pct=95,
         )
+        self.assertEqual(
+            calculated[0]["descuento_pct"],
+            calculated[0]["max_discount_pct"],
+        )
+        self.assertGreaterEqual(
+            calculated[0]["price_total"],
+            calculated[0]["min_price_total"],
+        )
+        schedule = _records(
+            calculate_volume_schedule(
+                calculated[0],
+                DEFAULT_CONFIGURATION["materials"],
+                financial,
+                quantities=[5],
+                fixed_direct_cost=calculated[0]["otros_directos_asignados"],
+                apply_discount=True,
+                discount_pct=95,
+            )
+        )
+        self.assertEqual(
+            schedule[0]["Descuento máximo (%)"],
+            calculated[0]["max_discount_pct"],
+        )
+        self.assertAlmostEqual(
+            schedule[0]["Total final ($)"],
+            calculated[0]["price_total"],
+            places=2,
+        )
         issues = validate_quote(
             True,
             2,
@@ -213,7 +275,58 @@ class DesignPricingTests(unittest.TestCase):
             financial["combined_productive_minutes"],
             calculated_items=calculated,
         )
-        self.assertTrue(any("debajo de tu costo real" in i for i in issues))
+        self.assertFalse(any("debajo de tu costo real" in i for i in issues))
+
+    def test_multi_design_discount_uses_lowest_design_limit(self):
+        financial = calculate_financials(
+            DEFAULT_CONFIGURATION["monthly_costs"],
+            47000.0,
+            idle_pct=10.0,
+            work_hours=8.0,
+            work_days=26,
+            operator_monthly_pay=0.0,
+            monthly_goal_min=35000.0,
+            monthly_goal_desired=47000.0,
+        )
+        designs = [
+            {
+                "id": "small",
+                "nombre": "Logo pequeño",
+                "cantidad": 1,
+                "wilcom_minutos": 1,
+                "preparacion_minutos": 3.0,
+                "materiales": [],
+            },
+            {
+                "id": "large",
+                "nombre": "Logo grande",
+                "cantidad": 20,
+                "wilcom_minutos": 12,
+                "preparacion_minutos": 15.0,
+                "materiales": [],
+            },
+        ]
+        calculated, _, _ = calculate_multi_design_quote(
+            designs,
+            DEFAULT_CONFIGURATION["materials"],
+            120.0,
+            financial,
+            apply_discount=True,
+            discount_pct=99,
+        )
+
+        quote_limit = min(
+            item["max_discount_pct"] for item in calculated
+        )
+        self.assertTrue(calculated)
+        for item in calculated:
+            self.assertEqual(item["descuento_pct"], quote_limit)
+            self.assertLessEqual(
+                item["descuento_pct"], item["max_discount_pct"]
+            )
+            self.assertGreaterEqual(
+                item["price_total"], item["min_price_total"]
+            )
 
     def test_non_simultaneous_heads_and_real_runtime_override_wilcom(self):
         run_min, source = resolve_embroidery_run_minutes({

@@ -1,5 +1,5 @@
 import math
-from decimal import Decimal
+from decimal import Decimal, ROUND_FLOOR
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 try:
@@ -481,6 +481,18 @@ def apply_general_adjustments(
     }
 
 
+def calculate_max_discount_pct(minimum_total: float, base_total: float) -> int:
+    minimum = Decimal(str(_non_negative_float(minimum_total)))
+    base = Decimal(str(_non_negative_float(base_total)))
+    if base <= minimum or base <= 0:
+        return 0
+
+    discount_pct = (
+        (base - minimum) * Decimal(100) / base
+    ).to_integral_value(rounding=ROUND_FLOOR)
+    return min(99, max(0, int(discount_pct)))
+
+
 def calculate_design_line(
     quantity: int,
     heads: int,
@@ -646,6 +658,41 @@ def calculate_volume_schedule(
             extra_margin_pct=eff_margin_pct,
             discount_pct=eff_discount_pct,
         )
+        max_discount_pct = calculate_max_discount_pct(
+            result["min_base_total"], result["cost_total"]
+        )
+        applied_discount_pct = min(eff_discount_pct, max_discount_pct)
+        if applied_discount_pct != eff_discount_pct:
+            result = calculate_design_line(
+                qty,
+                heads,
+                run_minutes,
+                design_item.get("preparacion_minutos", 0.0),
+                design_item.get("minutos_adicionales", 0.0),
+                financial["allocation_rate"],
+                mat_total,
+                fixed_direct_cost,
+                0.0,
+                simultaneous_heads=simultaneous,
+                piece_manual_minutes=design_item.get(
+                    "manual_fuera_pieza_min", 0.0
+                ),
+                order_manual_share_minutes=order_manual_minutes,
+                in_cycle_manual_minutes=design_item.get(
+                    "manual_dentro_ciclo_min", 0.0
+                ),
+                breakeven_rate=financial.get("breakeven_rate", 0.0),
+                min_rate=financial.get("min_rate", financial["allocation_rate"]),
+                desired_rate=financial.get(
+                    "desired_rate", financial["allocation_rate"]
+                ),
+                separate_operator_resource=financial.get(
+                    "separate_operator_resource", False
+                ),
+                use_general_markup=True,
+                extra_margin_pct=eff_margin_pct,
+                discount_pct=applied_discount_pct,
+            )
         schedule_rows.append({
             "Piezas": qty,
             "Corridas": result["runs"],
@@ -653,10 +700,12 @@ def calculate_volume_schedule(
             "Materiales ($)": mat_total,
             "Tu costo / pza ($)": result["breakeven_unit"],
             "Tu costo total ($)": result["breakeven_total"],
-            "Precio Mínimo / pza ($)": result["min_price_unit"] * vat_factor,
-            "Total Mínimo ($)": result["min_price_total"] * vat_factor,
-            "Precio Deseado / pza ($)": result["desired_price_unit"] * vat_factor,
-            "Total Deseado ($)": result["desired_price_total"] * vat_factor,
+            "Precio base / pza ($)": result["gross_price_unit"]
+            * vat_factor,
+            "Descuento máximo (%)": max_discount_pct,
+            "Descuento aplicado (%)": applied_discount_pct,
+            "Precio final / pza ($)": result["price_unit"] * vat_factor,
+            "Total final ($)": result["price_total"] * vat_factor,
         })
 
     columns = [
@@ -666,10 +715,11 @@ def calculate_volume_schedule(
         "Materiales ($)",
         "Tu costo / pza ($)",
         "Tu costo total ($)",
-        "Precio Mínimo / pza ($)",
-        "Total Mínimo ($)",
-        "Precio Deseado / pza ($)",
-        "Total Deseado ($)",
+        "Precio base / pza ($)",
+        "Descuento máximo (%)",
+        "Descuento aplicado (%)",
+        "Precio final / pza ($)",
+        "Total final ($)",
     ]
     return _to_table(schedule_rows, columns)
 
@@ -762,8 +812,20 @@ def calculate_multi_design_quote(
         weights = [float(row["cantidad"]) for row in preliminary]
     shares = _prorate_amount(_non_negative_float(extras_total), weights)
 
+    line_discount_limits = [
+        calculate_max_discount_pct(
+            row["min_base_total"] + share,
+            row["cost_total"] + share,
+        )
+        for row, share in zip(preliminary, shares)
+    ]
+    max_discount_pct = min(line_discount_limits, default=0)
+    applied_discount_pct = min(eff_discount_pct, max_discount_pct)
+
     calculated: List[Dict[str, Any]] = []
-    for row, share in zip(preliminary, shares):
+    for row, share, line_max_discount_pct in zip(
+        preliminary, shares, line_discount_limits
+    ):
         qty = max(1, int(row["cantidad"]))
         final = calculate_design_line(
             qty,
@@ -785,13 +847,14 @@ def calculate_multi_design_quote(
             separate_operator_resource=financial.get("separate_operator_resource", False),
             use_general_markup=True,
             extra_margin_pct=eff_margin_pct,
-            discount_pct=eff_discount_pct,
+            discount_pct=applied_discount_pct,
         )
         updated = dict(row)
         updated.update(final)
         updated["otros_directos_asignados"] = share
         updated["margen_pct"] = float(eff_margin_pct)
-        updated["descuento_pct"] = float(eff_discount_pct)
+        updated["descuento_pct"] = float(applied_discount_pct)
+        updated["max_discount_pct"] = line_max_discount_pct
         calculated.append(updated)
 
     combined_details = _to_table(material_detail_rows, MATERIAL_DETAIL_COLUMNS)

@@ -2,8 +2,9 @@ import sqlite3
 
 import streamlit as st
 
+from repositories.configuration_repository import get_design_categories
 from views.configuration.financial import render_financial_config
-from views.configuration.margin import render_general_margin_and_volume_config
+from views.configuration.margin import render_general_margin_and_discount_config
 from views.configuration.materials import render_material_config
 from views.configuration.order import render_machine_config
 from views.configuration.state import (
@@ -17,18 +18,12 @@ def render_catalogs_and_tax_config():
     col_cat, col_ext = st.columns(2)
     with col_cat:
         st.subheader("Categorías de diseños")
-        st.caption("Agrega o edita categorías sin tocar el código (ej. 3000 — Uniformes).")
-        edited_cats = st.data_editor(
-            st.session_state.cfg_design_categories,
-            num_rows="dynamic",
-            use_container_width=True,
-            column_config={
-                "Código": st.column_config.TextColumn("Código", required=True),
-                "Categoría": st.column_config.TextColumn("Categoría", required=True),
-            },
-            key="cfg_design_categories_editor",
+        st.caption(
+            "Administra categorías —crear, editar, archivar o eliminar— desde "
+            "Catálogo de diseños. Los códigos se asignan automáticamente."
         )
-        st.session_state.cfg_design_categories = edited_cats
+        for code, name in get_design_categories().items():
+            st.markdown(f"- **{code}** — {name}")
 
     with col_ext:
         st.subheader("Plantilla de otros costos directos")
@@ -83,7 +78,7 @@ def render_configuration_page():
     st.divider()
     render_machine_config()
     st.divider()
-    render_general_margin_and_volume_config()
+    render_general_margin_and_discount_config()
     st.divider()
     render_catalogs_and_tax_config()
     st.divider()

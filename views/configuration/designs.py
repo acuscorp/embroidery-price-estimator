@@ -8,6 +8,7 @@ import streamlit as st
 from models.designs import DesignQuoteLine
 from repositories.configuration_repository import get_design_categories
 from repositories.design_repository import (
+    create_category,
     create_design,
     create_subcategory,
     design_code,
@@ -36,6 +37,18 @@ def _create_quote_subcategory(prefix):
     else:
         st.session_state[prefix + "subcategory_id"] = subcategory_id
         st.session_state[prefix + "new_subcategory_name"] = ""
+        st.session_state.pop("design_catalog_error", None)
+
+
+def _create_quote_category(prefix):
+    name = st.session_state.get(prefix + "new_category_name", "").strip()
+    try:
+        category_id = create_category(name)
+    except (ValueError, sqlite3.Error) as error:
+        st.session_state["design_catalog_error"] = str(error)
+    else:
+        st.session_state[prefix + "category"] = category_id
+        st.session_state[prefix + "new_category_name"] = ""
         st.session_state.pop("design_catalog_error", None)
 
 
@@ -432,6 +445,21 @@ def render_designs(
                         code = f"{category_code}-{subcategory_id:04d}-pendiente"
                 if subcategory_id is None:
                     st.caption("Selecciona o crea una subcategoría.")
+                with st.expander("Crear categoría"):
+                    st.text_input(
+                        "Nombre de la nueva categoría",
+                        key=prefix + "new_category_name",
+                        placeholder="Ej. Uniformes",
+                    )
+                    st.button(
+                        "Agregar categoría",
+                        key=prefix + "create_category",
+                        on_click=_create_quote_category,
+                        args=(prefix,),
+                        disabled=not st.session_state.get(
+                            prefix + "new_category_name", ""
+                        ).strip(),
+                    )
                 with st.expander("Crear subcategoría"):
                     st.text_input(
                         "Nombre de la nueva subcategoría",

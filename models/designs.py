@@ -33,6 +33,13 @@ class DesignSubcategoryRecord(TypedDict):
     activo: int
 
 
+class DesignCategoryRecord(TypedDict):
+    id: int
+    codigo: str
+    nombre: str
+    activo: int
+
+
 class DesignImageRecord(TypedDict):
     id: int
     design_id: int

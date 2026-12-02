@@ -9,6 +9,7 @@ from unittest.mock import patch
 import repositories.design_repository as design_repository
 import repositories.design_image_repository as image_repository
 import repositories.quote_repository as quote_repository
+from repositories.configuration_repository import get_design_categories
 from services.design_catalog import delete_catalog_design
 
 
@@ -56,6 +57,82 @@ class DesignCatalogTests(unittest.TestCase):
 
         self.assertNotEqual(first_id, second_id)
         self.assertGreater(replacement_id, second_id)
+
+    def test_categories_support_crud_archiving_and_non_reused_codes(self):
+        category_id = design_repository.create_category("Uniformes")
+        self.assertEqual(category_id, "3000")
+
+        design_repository.update_category(category_id, "Uniformes escolares")
+        self.assertEqual(
+            get_design_categories()[category_id], "Uniformes escolares"
+        )
+        subcategory_id = design_repository.create_subcategory("Logotipos")
+        design_id = self.make_design(
+            category_id, subcategory_id, "Logo escolar"
+        )
+
+        with self.assertRaisesRegex(ValueError, "diseños relacionados"):
+            design_repository.delete_category(category_id)
+
+        design_repository.set_category_active(category_id, False)
+        self.assertNotIn(category_id, get_design_categories())
+        self.assertEqual(
+            get_design_categories(include_archived=True)[category_id],
+            "Uniformes escolares",
+        )
+        with self.assertRaisesRegex(ValueError, "está archivada"):
+            self.make_design(category_id, subcategory_id, "Otro logo")
+
+        design_repository.update_design(
+            design_id,
+            category_id,
+            subcategory_id,
+            "Logo escolar actualizado",
+        )
+        design_repository.set_category_active(category_id, True)
+        delete_catalog_design(design_id)
+        design_repository.delete_category(category_id)
+        next_category_id = design_repository.create_category("Siguiente")
+        self.assertEqual(next_category_id, "4000")
+
+    def test_quote_only_design_uses_a_new_category(self):
+        category_id = design_repository.create_category("Uniformes")
+        subcategory_id = design_repository.create_subcategory("Camisas")
+        item = {
+            "id": "quote-design-custom-category",
+            "catalog_id": None,
+            "category_id": category_id,
+            "subcategory_id": subcategory_id,
+            "design_number": None,
+            "codigo": f"{category_id}-{subcategory_id:04d}-pendiente",
+            "nombre": "Logo camisa",
+            "ancho_cm": 6.0,
+            "alto_cm": 4.0,
+        }
+        snapshot = {
+            "precio_unitario": 2.0,
+            "precio_total": 20.0,
+            "design_items": [dict(item)],
+            "disenos": [dict(item)],
+        }
+
+        quote_id = quote_repository.save_quote(
+            "",
+            "Cliente",
+            "",
+            "",
+            "Borrador",
+            date(2026, 11, 21),
+            snapshot,
+        )
+        saved = json.loads(
+            quote_repository.get_quote(quote_id)["datos_json"]
+        )
+
+        self.assertEqual(
+            saved["design_items"][0]["codigo"],
+            f"{category_id}-{subcategory_id:04d}-0001",
+        )
 
     def test_design_codes_increment_and_preserve_dimensions(self):
         subcategory_id = design_repository.create_subcategory("Palomas")

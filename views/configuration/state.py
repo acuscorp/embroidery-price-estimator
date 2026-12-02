@@ -7,6 +7,7 @@ from repositories.configuration_repository import (
     DIRECT_COST_TEMPLATE_COLUMNS,
     MATERIAL_COLUMNS,
     MONTHLY_COST_COLUMNS,
+    get_design_categories,
     get_configuration,
     save_configuration,
     with_default_configuration,
@@ -32,14 +33,6 @@ def ensure_configuration_state():
         configuration["direct_cost_templates"],
         columns=DIRECT_COST_TEMPLATE_COLUMNS,
     )
-    categories_rows = [
-        {"Código": code, "Categoría": name}
-        for code, name in sorted(configuration["design_categories"].items())
-    ]
-    st.session_state["cfg_design_categories"] = pd.DataFrame(
-        categories_rows, columns=["Código", "Categoría"]
-    )
-
     scalar_keys = (
         "monthly_goal_min",
         "monthly_goal_desired",
@@ -82,7 +75,6 @@ def reload_configuration_state():
         "monthly_cost_editor",
         "materials_editor",
         "cfg_direct_cost_templates_editor",
-        "cfg_design_categories_editor",
     ):
         st.session_state.pop(key, None)
     st.session_state["configuration_state_loaded"] = False
@@ -120,13 +112,7 @@ def persist_configuration_state():
     if not units_raw:
         raise ValueError("Debes definir al menos una unidad de material.")
 
-    categories_df = st.session_state.get("cfg_design_categories", pd.DataFrame())
-    design_categories = {}
-    for _, row in categories_df.iterrows():
-        code = str(row.get("Código", "") or "").strip()
-        label = str(row.get("Categoría", "") or "").strip()
-        if code and label:
-            design_categories[code] = label
+    design_categories = get_design_categories()
     if not design_categories:
         raise ValueError("Debes conservar al menos una categoría de diseño.")
 
