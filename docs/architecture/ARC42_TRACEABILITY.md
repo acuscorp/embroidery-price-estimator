@@ -39,15 +39,15 @@
 |---|---|---|---|
 | **1. Introducción y objetivos** | CL01.01.01 — Concepto y propósito; plan de trabajo | Propósito del sistema integral, alcance de negocio y objetivos generales | Disponible |
 | **2. Restricciones arquitectónicas** | CL01.01.01 — Concepto y propósito | Preferencias y restricciones conocidas sobre costo, acceso desde computadora/celular, concurrencia e integridad; deben distinguirse de restricciones técnicas verificadas | Validar |
-| **3. Contexto y alcance** | CL01.01.01; CL01.02.01 — Elementos, responsabilidades y relaciones | Actores, límites conceptuales, elementos del dominio y relaciones con participantes externos | Disponible |
+| **3. Contexto y alcance** | CL01.01.01; CL01.02.01 — Elementos, responsabilidades y relaciones; CL01.04.01 — Contexto y participantes | Propósito, límites conceptuales, stakeholders internos y externos, acceso actual y evolución futura | Disponible |
 | **4. Estrategia de solución** | CL01.03.01 — Arquitectura, diseño e implementación y clases posteriores | Criterios para reconocer decisiones que condicionan la estructura, las dependencias, las propiedades relevantes y la evolución | En desarrollo |
 | **5. Vista de bloques de construcción** | CL01.02.01; CL01.02.02 — Estructura, runtime y vistas | Elementos, responsabilidades y relaciones conceptuales; requiere una futura traducción a bloques técnicos respaldados por decisiones | Adaptar |
 | **6. Vista runtime** | CL01.02.02 — Estructura, runtime y vistas | Ruta normal de cotización, aceptación y creación manual de pedidos, producción, consulta de pedidos listos por Ventas y entrega; además de variaciones documentadas | Adaptar |
 | **7. Vista de despliegue** | Clases posteriores | No hay evidencia suficiente para describir nodos, entornos, infraestructura o distribución objetivo | Sin evidencia |
-| **8. Conceptos transversales** | CL01.02.01; CL01.02.02 | Usuarios, roles y permisos, historial y reportes aparecen como capacidades transversales candidatas; faltan límites, relaciones y reglas detalladas | Pendiente |
+| **8. Conceptos transversales** | CL01.02.01; CL01.02.02; CL01.04.01 | Usuarios, áreas, preocupaciones de acceso a información y administración de permisos; faltan límites, relaciones y reglas detalladas | En desarrollo |
 | **9. Decisiones arquitectónicas** | CL01.03.01 y clases posteriores | Identificación de decisiones concretas, contexto, consecuencias, radio de impacto, evidencia y grado de certeza | En desarrollo |
-| **10. Requisitos de calidad** | CL01.01.01 y clases posteriores | Preocupaciones de integridad, exactitud, seguridad, privacidad, disponibilidad, modificabilidad, rendimiento y trazabilidad | Adaptar |
-| **11. Riesgos y deuda técnica** | CL01.01.01; CL01.02.01; CL01.02.02 | Incertidumbres del sistema actual y objetivo, limitaciones de evidencia, reglas de negocio abiertas y riesgos identificados | Disponible parcialmente |
+| **10. Requisitos de calidad** | CL01.01.01; CL01.04.01 y clases posteriores | Preocupaciones de integridad, exactitud, confiabilidad de información, coordinación y trazabilidad | Adaptar |
+| **11. Riesgos y deuda técnica** | CL01.01.01; CL01.02.01; CL01.02.02; CL01.04.01 | Incertidumbres del sistema actual y objetivo, limitaciones de evidencia, dependencia del desarrollador principal, falta de plan formal y asuntos abiertos de acceso y responsabilidades | Disponible parcialmente |
 | **12. Glosario** | CL01.01.01; CL01.02.01; CL01.02.02; clases posteriores | Términos del negocio y vocabulario arquitectónico utilizado durante el curso | Disponible |
 
 ## 3. Fuentes y resultados reutilizables
@@ -91,6 +91,23 @@
 | Interacciones síncronas y asíncronas descritas en el nivel del proceso de negocio | 6 | No implican tecnología de mensajería ni protocolo |
 | Omisiones explícitas de la vista runtime (por ejemplo, Pagos en la ruta normal) | 6 | La omisión responde al escenario representado; no niega la existencia de la capacidad |
 | Límites de las vistas y asuntos diferidos | 5, 6, 11 | Mantener los límites; no completar con inferencias técnicas |
+
+### 3.5 CL01.04.01 — Contexto y participantes
+
+**Documento:** [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](diagnostico/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md)
+
+| Contenido de origen | Apartados arc42 candidatos | Clasificación / límite |
+|---|---|---|
+| Objetivo de negocio: integrar control, eficiencia y rentabilidad; retos de coordinación, información, costos/resultados y procesos manuales | 1, 3, 10, 11 | Confirmado como contexto de negocio; todavía no son requisitos medibles |
+| Stakeholders internos, roles y preocupaciones; clientes y proveedores como participantes externos | 3, 8, 12 | Contexto del sistema objetivo; no implica cuentas o funcionalidades implementadas |
+| Acceso actual mediado para clientes y proveedores; posible acceso futuro directo para clientes | 3, 11 | Estado actual confirmado e intención futura; alcance futuro pendiente |
+| Preocupaciones de Ventas y Finanzas/Contabilidad sobre registro y revisión de cobros | 3, 8, 10 | Relación de responsabilidades confirmada; procedimientos de conciliación y auditoría pendientes |
+| Criterio de acceso por área y propuesta de permisos adicionales por usuario | 8, 11 | Criterio general confirmado; modelo detallado de permisos permanece propuesto y pendiente |
+| Desarrollo principalmente individual, apoyo de IA, disponibilidad variable y capital para contratar servicios | 2, 3, 11 | Contexto del ciclo de vida; no implica presupuesto asignado, calendario ni servicios contratados |
+| Equipo propio y experiencia como desarrollador de software | 2, 3 | Recursos contextuales confirmados; no determinan tecnología ni infraestructura |
+| Posibles efectos de la arquitectura sobre coordinación, revisión financiera y continuidad | 3, 8, 11 | Inferencias que requieren validación; no son beneficios demostrados |
+
+La clase aporta principalmente a **3. Contexto y alcance** y **8. Conceptos transversales**. También aporta contexto para 1, 2, 10 y 11. Las preocupaciones no se convierten automáticamente en requisitos de calidad verificables; la propuesta de permisos no se registra como decisión técnica.
 
 ### 3.4 CL01.03.01 — Arquitectura, diseño e implementación
 
