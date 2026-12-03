@@ -26,7 +26,7 @@
 |---|---|---|---|---|
 | 1 | **Notificación preventiva por stock mínimo** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Opcional por material/artículo, basada en stock disponible. Se **descarta** generar compras automáticas. **Pendiente:** definir destinatario de la alerta y si sugiere cantidad máxima. |
 | 2 | **Conteo físico, conteo cíclico y ajustes con motivo** | Capacidad externa / Brecha documental parcial | **Confirmada por el usuario** | Conteo ligero (por grupo o bajo demanda) con motivo obligatorio (merma, daño, diferencia). **Pendiente:** catálogo de motivos, frecuencia y rol que aprueba ajustes. |
-| 3 | **Ubicaciones internas y transferencias entre bodegas** | Capacidad externa / Brecha documental | **Descartada por el usuario** | No se requieren múltiples bodegas ni transferencias internas formales para la operación del taller. |
+| 3 | **Ubicaciones internas y transferencias entre bodegas** | Capacidad externa / Brecha documental | **Descartada por el usuario** | Se descartan múltiples bodegas y movimientos formales de transferencia interna (compatible con conservar una referencia informativa simple de ubicación si se requiere en `CL01.04.01`). |
 | 4 | **Trazabilidad por lote / número de serie** | Capacidad externa / Brecha documental | **Descartada por el usuario** | Alta fricción operativa para un taller estándar. |
 | 5 | **Inspección de calidad formal en recepción de compras** | Capacidad externa / Brecha documental | **Descartada por el usuario** | Se mantiene únicamente la revisión física externa ya acordada para devoluciones. |
 | 6 | **Reserva sobre compras en tránsito** | Capacidad externa / Brecha documental | **Descartada por el usuario** | Se mantiene el flujo simple de entrada física y aviso posterior a Producción. |
@@ -46,7 +46,7 @@
 | 2 | **Regla/aviso de anticipo para producir o liquidación para entregar (con excepción)** | Capacidad externa / Brecha documental en `001-finanzas-ventas` | **Confirmada por el usuario** | Protege flujo de efectivo permitiendo excepción autorizada. **Pendiente:** definir % mínimo de anticipo y rol con permiso de excepción. |
 | 3 | **Reporte interno consolidado de saldos y cobranza por cliente** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Visibilidad de adeudos vencidos por cliente sin automatizar envíos de cobro ni límites de crédito rígidos. |
 | 4 | **Recibo o comprobante imprimible/PDF de abonos y devoluciones** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Comprobante para el cliente por cada abono, devolución o entrega. |
-| 5 | **Corte o resumen diario de caja por método de pago** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Cuadre diario de cobros menos devoluciones por método (`efectivo`, `transferencia`, `tarjeta`, `otro`). |
+| 5 | **Corte o resumen diario de caja por método de pago** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Cuadre diario de cobros menos devoluciones por método (`efectivo`, `transferencia`, `tarjeta`, `otro`), facilitando la revisión de cobros registrados por Ventas que realiza Finanzas/Contabilidad (`CL01.04.01 §3.3`). |
 
 ---
 
@@ -60,7 +60,7 @@
 |---|---|---|---|---|
 | 1 | **Hoja técnica de bordado ("receta de máquina")** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Secuencia de códigos de hilo por aguja, tipo de pellón, bastidor sugerido y posición exacta en la prenda para estandarizar repeticiones. |
 | 2 | **Aprobación opcional de muestra física ("bordado de prueba")** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Registro opcional de visto bueno del cliente (foto o muestra bordada) antes de iniciar corridas de producción. |
-| 3 | **Separación entre archivo editable maestro (`.emb`) y archivo de máquina (`.dst`)** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Producción accede al archivo operativo de máquina; el fuente editable queda resguardado con permisos restringidos. |
+| 3 | **Separación entre archivo editable maestro (`.emb`) y archivo de máquina (`.dst`)** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Producción accede solo al archivo operativo de máquina; el fuente editable queda resguardado para el área unificada de Diseño y Ponchado / Dirección (`CL01.04.01 §3.1`). |
 | 4 | **Reporte de falla/ajuste de ponchado desde Producción hacia Diseño** | Capacidad externa / Brecha documental | **Confirmada por el usuario** | Permite a Producción solicitar corrección de un diseño que rompe hilo o frunce tela, generando nueva versión trazable. |
 | 5 | **Comité formal de Órdenes de Cambio de Ingeniería (ECO multinivel)** | Capacidad externa / Brecha documental | **Descartada por el usuario** | Burocracia innecesaria para el taller; basta conservar versiones/variantes y solicitudes simples de ajuste. |
 
