@@ -52,7 +52,7 @@ La aplicación actual es local, está construida con Streamlit y usa SQLite. Hoy
 - **P-01 — Pagos:** un pedido admite varios pagos o anticipos. Cada movimiento incluye fecha, importe, método (`efectivo`, `transferencia`, `tarjeta` u `otro`) y nota opcional.
 - **P-02 — Devoluciones:** las devoluciones son movimientos separados; nunca se elimina ni se sobrescribe el pago original.
 - **P-03 — Saldo:** para pedidos activos se calcula el saldo a partir del total vigente menos pagos netos (pagos registrados menos devoluciones realizadas). Si los pagos netos superan el total vigente, se muestra el excedente pendiente de devolver, sin alterar los movimientos originales.
-- **P-04 — Pedido cancelado:** no se muestra deuda por el pedido cancelado. Se muestran pagos y devoluciones y el importe neto pendiente de devolver. Esto también aplica cuando un pedido `Pendiente` se cancela al reemplazar su cotización.
+- **P-04 — Pedido cancelado:** no se muestra deuda por el pedido cancelado. Se muestran pagos y devoluciones y el importe neto pendiente de devolver. No se admiten pagos nuevos después de cancelar el pedido; sí se pueden registrar devoluciones separadas de los pagos existentes. Esto también aplica cuando un pedido `Pendiente` se cancela al reemplazar su cotización.
 - **P-05 — Pago en varios pedidos:** un pago no se distribuye automáticamente entre pedidos. Cada pago se registra de forma independiente en el pedido correspondiente.
 
 ### Usuarios y permisos
@@ -146,6 +146,7 @@ La aplicación actual es local, está construida con Streamlit y usa SQLite. Hoy
 **Dado** un pedido con pagos y devoluciones,
 **cuando** se consulta el saldo,
 **entonces** el historial de movimientos no se altera; si el pedido está cancelado, no se presenta deuda y se muestra cualquier importe por devolver.
+**Y** si se intenta registrar un pago nuevo después de cancelar el pedido, la operación se rechaza; las devoluciones de pagos existentes siguen permitidas.
 
 ### AC-10: primer administrador
 
@@ -208,10 +209,20 @@ La aplicación actual es local, está construida con Streamlit y usa SQLite. Hoy
 
 Estas no son reglas de negocio pendientes, pero deben diseñarse y probarse antes de migrar:
 
-- Formato de folios de pedidos/versiones, manteniendo unicidad.
-- Esquema SQLite concreto para líneas estables, asignaciones, versiones, entregas y auditoría.
-- Política técnica de contraseñas/sesión adecuada al modo de ejecución local de Streamlit.
-- Tratamiento de idempotencia y rollback para operaciones concurrentes o reintentadas.
+- **Folios:** las cotizaciones conservan `COT-YYYYMMDD-NNNN`. Los pedidos usan `PED-YYYYMMDD-NNNN` y las versiones usan `PED-NNNNNN-VNN`, con unicidad garantizada por índice único y generación dentro de la transacción. No se reutilizan folios después de cancelar.
+- **Esquema SQLite:** se usan tablas aditivas `pedidos`, `pedido_lineas`, `pedido_asignaciones`, `pedido_versiones`, `pedidos_entregas`, `pedidos_ajustes_entrega`, `pedidos_pagos`, `pedidos_devoluciones`, `usuarios`, `pedido_eventos` y `pedido_idempotencia`. Las tablas mantienen folios/IDs únicos, snapshots JSON versionados, claves foráneas, cantidades enteras y movimientos inmutables.
+- **Contraseñas y sesión:** se usa `pbkdf2_hmac` con un salt aleatorio por cuenta y parámetros documentados en el servicio; nunca se guarda texto plano. Streamlit conserva el usuario autenticado en `st.session_state`; las operaciones revalidan rol y estado en el servicio y no confían en controles ocultos de la UI.
+- **Idempotencia y concurrencia:** las mutaciones crean una clave UUID por intento y la guardan antes de aplicar cambios; reintentos con la misma clave devuelven el resultado previo sin duplicar registros. Las asignaciones se generan con `BEGIN IMMEDIATE`, se revalidan dentro de la transacción y hacen rollback ante cualquier error. SQLite activa `PRAGMA foreign_keys=ON` y `busy_timeout` en cada conexión.
+
+## Relación con la documentación arquitectónica
+
+La documentación curricular de arc42 describe conceptos de negocio, no una arquitectura técnica aprobada ni un modelo de implementación.
+
+- Cuando los documentos conceptuales mencionan una `Orden`, esa palabra puede identificar el compromiso comercial agrupado por una cotización aceptada. Para esta especificación y su implementación, no se exige una entidad técnica separada denominada `Orden`: el compromiso operativo se representa mediante los pedidos derivados directamente de la cotización.
+- Q-04 prevalece sobre los flujos conceptuales que describen generación automática. La aceptación habilita la acción manual `Crear pedido`; no se genera ni aprueba automáticamente un pedido adicional.
+- P-05 prevalece sobre las propuestas conceptuales de asociar pagos a órdenes o ventas: cada pago y devolución se registra directamente en el pedido correspondiente y no se distribuye automáticamente entre pedidos.
+- Los estados operativos definidos en O-06 prevalecen sobre estados conceptuales previos con otros nombres. La terminología de arquitectura se actualizará a esta especificación sin reinterpretar sus reglas.
+- La compatibilidad y las migraciones deben preservar los datos existentes; no deben inferirse entidades técnicas adicionales a partir de los documentos conceptuales.
 
 ## Decisiones de negocio cerradas
 
@@ -221,6 +232,7 @@ Estas no son reglas de negocio pendientes, pero deben diseñarse y probarse ante
 - **Cambio de diseño en actualización:** una actualización `En producción` puede cambiar el pedido a otro diseño incluido en la nueva cotización aceptada (O-11).
 - **Retroceso a Pendiente después de iniciar:** el pedido conserva el bloqueo de cancelación y no permite edición libre; cambios posteriores requieren actualización administrativa desde una nueva cotización aceptada (O-07 y O-11).
 - **Aceptar cotización cancelada:** se rechaza la aceptación y no se habilita `Crear pedido` (Q-04).
+- **Cobro después de cancelar un pedido:** se rechazan pagos nuevos; las devoluciones de pagos existentes se registran como movimientos separados (P-04, aclarado el 2 de diciembre de 2026).
 - **Estado tras ajuste de entrega:** si un ajuste reduce el entregado neto de un pedido `Entregado`, el estado cambia automáticamente a `Listo para entregar` (O-10).
 
 ## Criterio de aprobación de esta especificación

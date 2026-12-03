@@ -42,7 +42,7 @@
 | **3. Contexto y alcance** | CL01.01.01; CL01.02.01 — Elementos, responsabilidades y relaciones | Actores, límites conceptuales, elementos del dominio y relaciones con participantes externos | Disponible |
 | **4. Estrategia de solución** | CL01.03.01 — Arquitectura, diseño e implementación y clases posteriores | Criterios para reconocer decisiones que condicionan la estructura, las dependencias, las propiedades relevantes y la evolución | En desarrollo |
 | **5. Vista de bloques de construcción** | CL01.02.01; CL01.02.02 — Estructura, runtime y vistas | Elementos, responsabilidades y relaciones conceptuales; requiere una futura traducción a bloques técnicos respaldados por decisiones | Adaptar |
-| **6. Vista runtime** | CL01.02.02 — Estructura, runtime y vistas | Ruta normal de cotización, aceptación, generación de Orden y Pedidos, asignación, producción, validación y entrega; además de variaciones documentadas | Adaptar |
+| **6. Vista runtime** | CL01.02.02 — Estructura, runtime y vistas | Ruta normal de cotización, aceptación y creación manual de pedidos, producción, consulta de pedidos listos por Ventas y entrega; además de variaciones documentadas | Adaptar |
 | **7. Vista de despliegue** | Clases posteriores | No hay evidencia suficiente para describir nodos, entornos, infraestructura o distribución objetivo | Sin evidencia |
 | **8. Conceptos transversales** | CL01.02.01; CL01.02.02 | Usuarios, roles y permisos, historial y reportes aparecen como capacidades transversales candidatas; faltan límites, relaciones y reglas detalladas | Pendiente |
 | **9. Decisiones arquitectónicas** | CL01.03.01 y clases posteriores | Identificación de decisiones concretas, contexto, consecuencias, radio de impacto, evidencia y grado de certeza | En desarrollo |
@@ -131,16 +131,54 @@ La redacción de arc42 debe identificar el tipo de afirmación. Una preferencia 
 
 ## 5. Aclaraciones de trazabilidad ya resueltas
 
-### Aceptación de cotización y generación de Orden
+### Aceptación de cotización y creación de pedidos
 
-No se registra una contradicción entre CL01.02.01 y CL01.02.02:
+Los documentos curriculares conservan un modelo conceptual anterior a las reglas normativas aprobadas:
 
-- CL01.02.01 establece que una cotización aceptada puede dar origen a una Orden y deja fuera de su alcance el mecanismo de generación.
-- CL01.02.02 describe en el flujo normal que, tras la aceptación, el sistema genera automáticamente la Orden y después los Pedidos.
+- CL01.02.01 relaciona la cotización aceptada con una Orden a nivel conceptual, sin definir el mecanismo.
+- CL01.02.02 originalmente describía la generación automática de una Orden y sus Pedidos; esa secuencia se conserva como antecedente histórico, no como comportamiento vigente.
+- La spec de Pedidos reemplaza esa regla: registrar la aceptación habilita `Crear pedido`, y un usuario autorizado crea manualmente los pedidos. No se requiere una entidad técnica `Orden`.
 
-Son niveles de detalle distintos: el primero establece la relación conceptual; el segundo concreta el comportamiento esperado del escenario.
+CL01.01.01 también contempla una o varias órdenes como posibilidad conceptual. Esa cardinalidad no modifica la regla vigente de creación manual de pedidos ni establece un requisito para implementar una entidad `Orden`.
 
-CL01.01.01 también contempla que una cotización aceptada pueda dar lugar a una o varias órdenes. La cardinalidad y distribución de importes y condiciones en ese caso permanecen pendientes de validación; el flujo normal de CL01.02.02 representa una Orden.
+### Resolución documental con la especificación SDD vigente
+
+Los documentos conceptuales de las clases usan `Orden` como agrupador comercial candidato, pero no como entidad técnica confirmada. La especificación aprobada [spec.md](../../specs/pedidos/spec.md) establece la precedencia para la implementación:
+
+- No es necesario crear una entidad técnica independiente llamada `Orden`; esta implementación representa el trabajo derivado directamente mediante pedidos asociados a cotizaciones.
+- La aceptación no genera pedidos automáticamente. Solo habilita `Crear pedido` desde el Historial de cotizaciones (Q-04).
+- Los pagos y devoluciones se registran directamente en el pedido correspondiente; no existe distribución automática (P-05).
+- Los estados y transiciones de O-06 prevalecen sobre vocabulario conceptual anterior como `En proceso`, `En espera` o `Completado`.
+
+Por tanto, las referencias de CL01.02.02 a generación automática de Orden/Pedidos deben interpretarse como escenarios conceptuales históricos, no como decisiones técnicas aprobadas para el alcance actual.
+
+### Matriz de reconciliación: reglas vigentes vs. conceptos históricos
+
+| Tema | Regla vigente que prevalece | Tratamiento de documentación anterior |
+|---|---|---|
+| Aceptación | Operador/Administrador registra medio, fecha/hora y usuario; habilita `Crear pedido` | Q-04 reemplaza generación automática de Orden/Pedido |
+| Pedido | Un pedido contiene un único diseño y cantidad; varios pedidos pueden dividir una cotización | `Orden` es término conceptual histórico, no entidad técnica obligatoria |
+| Estados | `Pendiente`, `En producción`, `Listo para entregar`, `Entregado`, `Cancelado` | `En proceso`, `En espera`, `Completado` quedan como vocabulario histórico |
+| Pagos | Pago y devolución registrados directamente en el pedido | Asociaciones a Venta/Orden se consideran conceptos históricos |
+| Cotización reemplazada | Copia con folio nuevo; anterior se cancela al confirmar reemplazo | Se conserva como reemplazo, no como nueva versión con el mismo identificador |
+| Entregas | Entregas y ajustes inmutables asociados al pedido | El pedido conserva cantidades y estado; Ventas no sustituye su responsabilidad |
+
+### Cobertura de componentes faltantes
+
+El inventario inicial está en [missing-components.txt](diagnostico/missing-components.txt).
+La cobertura se limita a evidencia encontrada en la documentación vigente; no se
+infieren procesos de negocio que todavía no se hayan especificado.
+
+| Componente | Evidencia disponible | Cobertura actual | Siguiente paso recomendado |
+|---|---|---|---|
+| **Contabilidad** | No se encontró un modelo contable ni requisitos de cuentas, periodos, asientos, cierres o reportes. C-09 define IVA en cotizaciones, no contabilidad. | Sin especificación de dominio | Antes de `/speckit-specify`, levantar objetivos, actores, registros, obligaciones y límites con el usuario. |
+| **Finanzas y apoyo de Ventas** | `specs/001-finanzas-ventas/spec.md` integra los pagos, devoluciones y saldos de `specs/pedidos/spec.md` con el uso de Ventas como departamento físico: recibe pagos, consulta pedidos listos y coordina entregas. `specs/cotizador/spec.md` conserva precios, costos e IVA de cotizaciones. | Spec Spec Kit creada como borrador; pago nuevo rechazado después de cancelar un pedido, con devoluciones de movimientos existentes permitidas. | Revisar el borrador antes de planificar. El mecanismo de aviso de Producción a Ventas permanece sin definir; la consulta manual del estado es el comportamiento acordado. |
+| **Recursos Humanos** | `specs/pedidos/spec.md` define autenticación, roles Administrador/Operador, bootstrap y permisos; los diagnósticos describen Usuarios y Roles/Permisos como conceptos transversales. | Parcial; acceso de usuarios cubierto, no gestión de personal | No inferir nómina, contratación, expedientes ni asistencia. Acordar si el alcance es únicamente cuentas/permisos o gestión de personal antes de crear la spec. |
+
+El nombre de un componente no implica que deba convertirse en un módulo técnico
+independiente. Ventas es un departamento/actor que utiliza varias herramientas, no
+una entidad de software. Una spec nueva tampoco debe duplicar requisitos existentes:
+debe referenciar y delimitar cualquier comportamiento ya normado en Cotizador o Pedidos.
 
 ## 6. Próximos pasos de extracción
 

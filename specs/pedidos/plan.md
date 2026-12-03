@@ -17,7 +17,7 @@ Los nombres son propuestas de diseño, no APIs aprobadas.
 
 - `Quote`: folio, estado, referencia opcional a cliente, snapshot de cliente, aceptación registrada (fecha/hora, actor, medio), líneas, cargos por cotización, totales y versión de snapshot.
 - `QuoteLine`: identidad persistente de línea, referencia opcional al diseño de catálogo, snapshot del diseño, medidas, cantidades, consumos, costos y precio acordados.
-- `Order`: folio, estado, fechas/notas operativas, cotización(es) de origen y versión vigente.
+- `Order`/Pedido: nombre conceptual legado. La implementación conserva pedidos como entidad técnica principal y no requiere una entidad técnica adicional `Orden`.
 - `OrderVersion`: snapshot completo anterior/nuevo, actor, fecha, cotización fuente y motivo/confirmación si se requiere.
 - `Order` contiene exactamente un diseño/bordado y una cantidad total de piezas, sin desglose por talla. Si se divide el trabajo, se crean varios pedidos para el mismo diseño.
 - `OrderLine` (si se necesita como relación normalizada) debe tener exactamente una fila por versión del pedido, su propio ID único y referencias a `quote_line_id` (la línea concreta asignada) y `lineage_id` (el linaje compartido al duplicar cotizaciones).
@@ -73,7 +73,7 @@ Los servicios deben aceptar un contexto de actor o una dependencia de autorizaci
 1. Cargar estado actual.
 2. Rechazar si ya no está `Pendiente`.
 3. En una transacción, marcar cancelación y liberar asignaciones según la regla aprobada. `Cancelado` es terminal; solo se cancelan pedidos que nunca iniciaron producción.
-4. Conservar movimientos financieros y snapshots; no borrar registros.
+4. Conservar movimientos financieros y snapshots; no borrar registros. Rechazar pagos nuevos después de cancelar y permitir devoluciones de pagos existentes.
 
 ### Reemplazar cotización
 
@@ -132,6 +132,14 @@ Los servicios deben aceptar un contexto de actor o una dependencia de autorizaci
 6. Integrar autenticación y casos de uso protegidos antes de exponer acciones en UI.
 7. Añadir páginas, flujos y regresiones.
 
-## Decisiones técnicas por resolver durante diseño detallado
+## Decisiones técnicas cerradas
 
-Las reglas de negocio acordadas están en `spec.md` y las decisiones cerradas incluyen pagos por pedido, recálculo completo de prorrateos al crear pedidos parciales, conservación de pedidos iniciados al reemplazar, cambio de diseño en actualizaciones, bloqueo posterior al retroceso a `Pendiente`, rechazo de aceptación cancelada y retorno automático a `Listo para entregar` tras ajustar una entrega completada. Antes de migrar, documentar formato de folios, esquema SQLite, autenticación/sesiones e idempotencia sin cambiar los requisitos aprobados.
+Las reglas de negocio acordadas están en `spec.md`. Las decisiones técnicas documentadas para implementar sin cambiar esos requisitos son:
+
+- **Folios:** cotizaciones `COT-YYYYMMDD-NNNN`, pedidos `PED-YYYYMMDD-NNNN` y versiones `PED-NNNNNN-VNN`. Cada índice es único y el folio se genera dentro de la transacción.
+- **Conexión SQLite:** `repositories/database.py` será el punto único de apertura. Todas las conexiones activarán `PRAGMA foreign_keys=ON`, usarán transacciones explícitas y limitarán esperas de bloqueo con `busy_timeout`.
+- **Esquema:** migraciones aditivas e idempotentes crearán pedidos, líneas, asignaciones, versiones, entregas, ajustes, pagos, devoluciones, usuarios, eventos y claves de idempotencia. Los registros históricos conservan snapshots JSON con `snapshot_version`.
+- **Sesiones:** el asistente de bootstrap crea el primer administrador; después, el servicio de autenticación verifica credenciales y registra el usuario activo en `st.session_state`. Las operaciones sensibles vuelven a verificar el rol.
+- **Credenciales:** PBKDF2-HMAC-SHA256 con salt aleatorio, sin contraseña ni contraseña por defecto. Los parámetros se mantienen configurados por el servicio y no se guardan junto al texto plano.
+- **Idempotencia:** cada operación mutante recibe una clave UUID persistida en `pedido_idempotencia` con su entidad y resultado. Reintentos iguales no duplican pedidos, pagos o eventos.
+- **Atomicidad:** operaciones relacionadas usan `BEGIN IMMEDIATE`, revalidan cantidades y estados, hacen commits únicos y revierten toda la transacción ante errores o conflictos.
