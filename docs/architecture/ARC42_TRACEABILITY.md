@@ -116,8 +116,9 @@ La clase no selecciona por sí sola un estilo arquitectónico ni completa decisi
 | Preocupaciones de Ventas y Finanzas/Contabilidad sobre registro y revisión de cobros | 3, 8, 10 | Relación de responsabilidades confirmada; procedimientos de conciliación y auditoría pendientes |
 | Criterio de acceso por área y propuesta de permisos adicionales por usuario | 8, 11 | Criterio general confirmado; modelo detallado de permisos permanece propuesto y pendiente |
 | Desarrollo principalmente individual, apoyo de IA, disponibilidad variable y capital para contratar servicios | 2, 3, 11 | Contexto del ciclo de vida; no implica presupuesto asignado, calendario ni servicios contratados |
-| Equipo propio y experiencia como desarrollador de software | 2, 3 | Recursos contextuales confirmados; no determinan tecnología ni infraestructura |
-| Posibles efectos de la arquitectura sobre coordinación, revisión financiera y continuidad | 3, 8, 11 | Inferencias que requieren validación; no son beneficios demostrados |
+| Equipo propio y contexto profesional confirmado (Python/SQL, Git, pruebas, SDD con IA y formación activa en arquitectura como único responsable técnico actual) | 2, 3, 11 | Recursos y perfil contextuales confirmados; no determinan tecnología objetivo ni infraestructura |
+| Influencia recíproca arquitectura ↔ contexto (coordinación de áreas, revisión financiera, frontera ante futuro acceso de clientes y continuidad tras pausas) | 3, 8, 11 | Validada por el usuario como impacto esperado (`CL01.04.01` completada); sujeta a evidencia de uso futuro |
+| Incertidumbre activa sobre modalidad de acceso (solo local en taller vs. externo/móvil) | 2, 7, 11 | Justifica mantener abierta la vista de despliegue (`§7`) sin adelantar infraestructura |
 
 La clase aporta principalmente a **3. Contexto y alcance** y **8. Conceptos transversales**. También aporta contexto para 1, 2, 10 y 11. Las preocupaciones no se convierten automáticamente en requisitos de calidad verificables; la propuesta de permisos no se registra como decisión técnica.
 
