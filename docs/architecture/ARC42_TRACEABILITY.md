@@ -92,6 +92,18 @@
 | Omisiones explícitas de la vista runtime (por ejemplo, Pagos en la ruta normal) | 6 | La omisión responde al escenario representado; no niega la existencia de la capacidad |
 | Límites de las vistas y asuntos diferidos | 5, 6, 11 | Mantener los límites; no completar con inferencias técnicas |
 
+### 3.4 CL01.03.01 — Arquitectura, diseño e implementación
+
+**Documento:** [CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md](diagnostico/CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md)
+
+La clase establece criterios para distinguir una decisión arquitectónica de una decisión local de diseño o implementación (competencia C02 / EXPLICAR). Su aportación a arc42 es metodológica:
+
+- En **4. Estrategia de solución**, ayuda a explicar qué decisiones condicionan la solución y por qué.
+- En **9. Decisiones arquitectónicas**, permite distinguir cambios locales, condicionales y potencialmente arquitectónicos con su mecanismo causal, evidencia y supuestos.
+- En **5. Vista de bloques de construcción**, evita que elementos conceptuales se conviertan prematuramente en componentes técnicos.
+
+La clase no selecciona por sí sola un estilo arquitectónico ni completa decisiones de solución.
+
 ### 3.5 CL01.04.01 — Contexto y participantes
 
 **Documento:** [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](diagnostico/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md)
@@ -99,7 +111,7 @@
 | Contenido de origen | Apartados arc42 candidatos | Clasificación / límite |
 |---|---|---|
 | Objetivo de negocio: integrar control, eficiencia y rentabilidad; retos de coordinación, información, costos/resultados y procesos manuales | 1, 3, 10, 11 | Confirmado como contexto de negocio; todavía no son requisitos medibles |
-| Stakeholders internos, roles y preocupaciones; clientes y proveedores como participantes externos | 3, 8, 12 | Contexto del sistema objetivo; no implica cuentas o funcionalidades implementadas |
+| Stakeholders internos, roles y preocupaciones; clientes, proveedores y contador externo como participantes externos | 3, 8, 12 | Contexto del sistema objetivo; no implica cuentas o funcionalidades implementadas |
 | Acceso actual mediado para clientes y proveedores; posible acceso futuro directo para clientes | 3, 11 | Estado actual confirmado e intención futura; alcance futuro pendiente |
 | Preocupaciones de Ventas y Finanzas/Contabilidad sobre registro y revisión de cobros | 3, 8, 10 | Relación de responsabilidades confirmada; procedimientos de conciliación y auditoría pendientes |
 | Criterio de acceso por área y propuesta de permisos adicionales por usuario | 8, 11 | Criterio general confirmado; modelo detallado de permisos permanece propuesto y pendiente |
@@ -109,17 +121,21 @@
 
 La clase aporta principalmente a **3. Contexto y alcance** y **8. Conceptos transversales**. También aporta contexto para 1, 2, 10 y 11. Las preocupaciones no se convierten automáticamente en requisitos de calidad verificables; la propuesta de permisos no se registra como decisión técnica.
 
-### 3.4 CL01.03.01 — Arquitectura, diseño e implementación
+### 3.6 CL01.05.01 — Decisiones arquitectónicas
 
-**Documento de aplicación:** pendiente de consolidación para esta clase.
+**Documento:** [CL01.05.01_DECISIONES_ARQUITECTONICAS.md](diagnostico/CL01.05.01_DECISIONES_ARQUITECTONICAS.md)
 
-La clase establece criterios para distinguir una decisión arquitectónica de una decisión local de diseño o implementación. Su aportación a arc42 será principalmente metodológica:
+- Distingue **reglas funcionales especificadas** (por ejemplo, pagos asociados a un pedido o creación manual desde cotización aceptada) de **decisiones arquitectónicas** que determinan estructuras, coordinación, datos, recursos, mapeo, tiempo de vinculación o tecnologías.
+- Introduce la plantilla oficial de ADR de cuatro campos (*Título, Contexto, Decisión, Consecuencias*) para **9. Decisiones arquitectónicas**, dejando la selección y comparación de alternativas técnicas para el módulo `M02`.
 
-- En **4. Estrategia de solución**, ayudará a explicar qué decisiones condicionan la solución y por qué.
-- En **9. Decisiones arquitectónicas**, permitirá registrar decisiones concretas junto con contexto, consecuencias, radio de impacto, evidencia e incertidumbre.
-- En **5. Vista de bloques de construcción**, ayudará a evitar que elementos conceptuales se conviertan prematuramente en componentes técnicos.
+### 3.7 Evaluaciones comparativas de capacidades del negocio
 
-La clase no selecciona por sí sola un estilo arquitectónico ni completa decisiones de solución. Los resultados específicos deberán incorporarse cuando se documenten y validen.
+**Documentos:** [EVALUACION_CAPACIDADES_NEGOCIO.md](diagnostico/EVALUACION_CAPACIDADES_NEGOCIO.md) y [EVALUACION_CAPACIDADES_ADMIN.md](diagnostico/EVALUACION_CAPACIDADES_ADMIN.md)
+
+| Contenido de origen | Apartados arc42 candidatos | Clasificación / límite |
+|---|---|---|
+| Capacidades operativas y comerciales confirmadas y descartadas (Almacén, Finanzas/Ventas, Diseño y Ponchado, Producción, Compras y Clientes/CRM) | 1, 3, 5, 6, 8, 11 | Acuerdos de alcance funcional objetivo; requieren especificación antes de implementarse y no definen componentes técnicos |
+| Capacidades administrativas y transversales confirmadas y descartadas (Contabilidad/Fiscal, Recursos Humanos y Dirección/Control) | 1, 3, 5, 8, 10, 11 | Acuerdos de alcance funcional objetivo; se delega fuera del sistema el cálculo fiscal periódico y la nómina fiscal interna |
 
 ## 4. Distinciones que deben preservarse
 
@@ -188,9 +204,9 @@ infieren procesos de negocio que todavía no se hayan especificado.
 
 | Componente | Evidencia disponible | Cobertura actual | Siguiente paso recomendado |
 |---|---|---|---|
-| **Contabilidad** | No se encontró un modelo contable ni requisitos de cuentas, periodos, asientos, cierres o reportes. C-09 define IVA en cotizaciones, no contabilidad. | Sin especificación de dominio | Antes de `/speckit-specify`, levantar objetivos, actores, registros, obligaciones y límites con el usuario. |
-| **Finanzas y apoyo de Ventas** | `specs/001-finanzas-ventas/spec.md` integra los pagos, devoluciones y saldos de `specs/pedidos/spec.md` con el uso de Ventas como departamento físico: recibe pagos, consulta pedidos listos y coordina entregas. `specs/cotizador/spec.md` conserva precios, costos e IVA de cotizaciones. | Spec Spec Kit creada como borrador; pago nuevo rechazado después de cancelar un pedido, con devoluciones de movimientos existentes permitidas. | Revisar el borrador antes de planificar. El mecanismo de aviso de Producción a Ventas permanece sin definir; la consulta manual del estado es el comportamiento acordado. |
-| **Recursos Humanos** | `specs/pedidos/spec.md` define autenticación, roles Administrador/Operador, bootstrap y permisos; los diagnósticos describen Usuarios y Roles/Permisos como conceptos transversales. | Parcial; acceso de usuarios cubierto, no gestión de personal | No inferir nómina, contratación, expedientes ni asistencia. Acordar si el alcance es únicamente cuentas/permisos o gestión de personal antes de crear la spec. |
+| **Contabilidad** | Evaluada en [EVALUACION_CAPACIDADES_ADMIN.md](diagnostico/EVALUACION_CAPACIDADES_ADMIN.md) (§1): se confirmaron gastos reales vs. Cotizador, cuentas por pagar, vínculo interno de CFDI y estado de resultados real vs. cotizado; se descartó cálculo fiscal interno por periodo. | Alcance funcional evaluado; sin spec SDD aún | Elaborar especificación de dominio antes de planificar, manteniendo fuera el cálculo fiscal periódico (contador externo). |
+| **Finanzas y apoyo de Ventas** | `specs/001-finanzas-ventas/spec.md` + [EVALUACION_CAPACIDADES_NEGOCIO.md](diagnostico/EVALUACION_CAPACIDADES_NEGOCIO.md) (§2): se confirmaron transferencias pendientes de confirmar, regla/aviso de anticipo o liquidación con excepción, reporte de cobranza por cliente, recibos PDF y corte diario de caja. | Spec inicial en borrador + ampliación funcional evaluada | Revisar `001-finanzas-ventas` y decidir qué capacidades evaluadas entran en esta iteración o en specs posteriores. |
+| **Recursos Humanos** | `specs/pedidos/spec.md` + [EVALUACION_CAPACIDADES_ADMIN.md](diagnostico/EVALUACION_CAPACIDADES_ADMIN.md) (§2): se confirmaron expediente básico separado de cuentas de usuario y registro ligero de asistencia/turnos/ausencias; se descartaron comisiones de Ventas, destajo y nómina fiscal interna. | Alcance funcional evaluado; acceso de usuarios ya normado en Pedidos | Especificar expediente básico e incidencias ligeras exportables al contador cuando corresponda en la ruta. |
 
 El nombre de un componente no implica que deba convertirse en un módulo técnico
 independiente. Ventas es un departamento/actor que utiliza varias herramientas, no
@@ -211,7 +227,13 @@ debe referenciar y delimitar cualquier comportamiento ya normado en Cotizador o 
 ## 7. Referencias
 
 - [Plan de trabajo de arquitectura](PLAN_TRABAJO_ARQUITECTURA.md)
+- [Documentación arc42 generada](arc42/README.md)
 - [CL01.01.01 — Concepto y propósito](diagnostico/CL01.01.01_CONCEPTO_Y_PROPOSITO.md)
 - [CL01.02.01 — Elementos, responsabilidades y relaciones](diagnostico/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md)
 - [CL01.02.02 — Estructura, runtime y vistas](diagnostico/CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md)
+- [CL01.03.01 — Arquitectura, diseño e implementación](diagnostico/CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md)
+- [CL01.04.01 — Contexto y participantes](diagnostico/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md)
+- [CL01.05.01 — Decisiones arquitectónicas](diagnostico/CL01.05.01_DECISIONES_ARQUITECTONICAS.md)
+- [Evaluación de capacidades operativas y comerciales](diagnostico/EVALUACION_CAPACIDADES_NEGOCIO.md)
+- [Evaluación de capacidades administrativas](diagnostico/EVALUACION_CAPACIDADES_ADMIN.md)
 - [Curso Software Architecture](https://github.com/acuscorp/SoftwareArchitecture)
