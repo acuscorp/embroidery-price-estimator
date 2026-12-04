@@ -18,10 +18,13 @@ El proyecto se limita exclusivamente al **análisis y diseño de arquitectura de
 - Esta restricción permanecerá vigente durante todo el trabajo. **Cualquier cambio en el código requiere autorización explícita del usuario.**
 - La autorización para modificar documentación arquitectónica no implica autorización para modificar código.
 
-## Referencias
+## Material de trabajo local
 
-- **Curso Software Architecture:** [Repositorio](https://github.com/acuscorp/SoftwareArchitecture)
-- **Ruta curricular:** [LEARNING_PATH.md](https://github.com/acuscorp/SoftwareArchitecture/blob/main/LEARNING_PATH.md)
-- **Clases oficiales:** [Carpeta Classes](https://github.com/acuscorp/SoftwareArchitecture/tree/main/Classes)
-- **Aplicación del curso al negocio de bordados:** [Concepto y propósito](https://github.com/acuscorp/SoftwareArchitecture/blob/main/AppliedProjects/BusinessManagement/CL01.01.01-Concepto-y-proposito.md)
-- **Proyecto:** [Repositorio Cotizador de Bordados](https://github.com/acuscorp/embroidery-price-estimator)
+- **Ruta curricular:** `docs/architecture/curriculum/LEARNING_PATH.md`
+- **Matriz de competencias:** `docs/architecture/curriculum/MATRIZ_COMPETENCIAS.md`
+- **Índice local de planes curriculares:** `docs/architecture/curriculum/Classes/README.md`
+- **Planes fuente y referencias de clase:** `docs/architecture/curriculum/Classes/`
+- **Aplicación fuente de CL01.01.01:** `docs/architecture/curriculum/AppliedProjects/BusinessManagement/CL01.01.01-Concepto-y-proposito.md`
+- **Aplicación de las clases al proyecto:** `docs/architecture/diagnostico/`
+
+La ruta, la matriz y los planes necesarios están disponibles en este repositorio. Los libros indicados como lectura se consultan por separado; no forman parte de esta copia.

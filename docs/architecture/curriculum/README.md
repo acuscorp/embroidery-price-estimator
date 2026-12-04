@@ -20,6 +20,7 @@ Los estados de los planes curriculares (`FINAL`, `READY`, `APPROVED_FOR_PILOT`, 
 - [Matriz de competencias](MATRIZ_COMPETENCIAS.md): definiciones y evidencia esperada para C01–C18 y competencias de IA.
 - [Dictamen de revisión de la ruta](Validation/ROUTE_REVIEW_AND_DECISION.md): alcance de la aprobación y límites de los planes de clase.
 - [Índice local de planes curriculares](Classes/README.md): artefactos disponibles, estados y clases aún sin plan.
+- [Índice de libros y referencias](References/Books/README.md): títulos, ediciones citadas y disponibilidad verificada en este repositorio; no contiene libros completos.
 - **M01:** planes de CL01.01.01, CL01.02.01, CL01.02.02, CL01.03.01, CL01.04.01 y CL01.05.01.
 - **M02:** planes de CL02.01.01 y CL02.02.01.
 - **Aplicación al negocio de bordados:** copia del análisis oficial de CL01.01.01, junto con las aplicaciones locales de las clases en `../diagnostico/`.
