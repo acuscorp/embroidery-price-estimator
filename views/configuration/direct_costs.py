@@ -21,6 +21,8 @@ def build_initial_quote_extras(templates):
         concept = str(row.get("Concepto", "")).strip()
         if not concept:
             continue
+        if "digitaliz" in concept.casefold() or "ponchado" in concept.casefold():
+            continue
         suggested = float(row.get("Importe sugerido ($)", 0.0) or 0.0)
         rows.append({
             "Concepto": concept,
@@ -41,15 +43,15 @@ def get_direct_cost_config(templates=None):
 def render_direct_cost_config(templates=None):
     st.header("Otros costos directos del pedido")
     st.caption(
-        "Cargos específicos de esta cotización (ej. ponchado/digitalización, "
-        "envío, empaque especial o prendas). Se prorratean entre los diseños y "
-        "se guardan en el snapshot de la cotización."
+        "Importes totales opcionales por categoría, como empaque especial, envío "
+        "o proceso externo. Se agregan aparte al cliente y se incluyen en el "
+        "costo real interno. El ponchado se captura por separado en cada diseño."
     )
     extras, _ = get_direct_cost_config(templates)
     extras = st.data_editor(
         extras,
         num_rows="dynamic",
-        use_container_width=True,
+        width="stretch",
         column_config={
             "Concepto": st.column_config.TextColumn("Concepto", required=True),
             "Activo": st.column_config.CheckboxColumn("Activo", default=False),

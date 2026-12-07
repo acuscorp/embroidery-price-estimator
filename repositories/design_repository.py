@@ -2,6 +2,7 @@ import json
 import math
 import sqlite3
 import unicodedata
+from contextlib import closing
 from datetime import datetime
 from typing import List
 
@@ -54,7 +55,7 @@ def list_categories(include_archived=False) -> List[DesignCategoryRecord]:
     if not include_archived:
         query += " WHERE activo = 1"
     query += " ORDER BY nombre COLLATE NOCASE"
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         return [
             _category_record(row)
@@ -68,7 +69,7 @@ def create_category(name):
     if not normalized:
         raise ValueError("El nombre de la categoría no puede estar vacío.")
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         existing = connection.execute(
             """
@@ -118,7 +119,7 @@ def update_category(category_id, name):
     if not normalized:
         raise ValueError("El nombre de la categoría no puede estar vacío.")
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         existing = connection.execute(
             "SELECT 1 FROM diseno_categorias WHERE codigo = ?",
             (category_id,),
@@ -146,7 +147,7 @@ def update_category(category_id, name):
 
 
 def set_category_active(category_id, active):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         if not active:
             active_count = connection.execute(
                 "SELECT COUNT(*) FROM diseno_categorias WHERE activo = 1"
@@ -173,7 +174,7 @@ def set_category_active(category_id, active):
 
 
 def delete_category(category_id):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         category = connection.execute(
             "SELECT activo FROM diseno_categorias WHERE codigo = ?",
             (category_id,),
@@ -214,13 +215,13 @@ def list_subcategories(include_archived=False) -> List[DesignSubcategoryRecord]:
     if not include_archived:
         query += " WHERE activo = 1"
     query += " ORDER BY nombre COLLATE NOCASE"
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         return [dict(row) for row in connection.execute(query).fetchall()]
 
 
 def get_subcategory(subcategory_id):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute(
             """
@@ -238,7 +239,7 @@ def create_subcategory(name):
     if not normalized:
         raise ValueError("El nombre de la subcategoría no puede estar vacío.")
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         existing = connection.execute(
             """
             SELECT id, nombre, activo
@@ -272,7 +273,7 @@ def update_subcategory(subcategory_id, name):
     if not normalized:
         raise ValueError("El nombre de la subcategoría no puede estar vacío.")
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         cursor = connection.execute(
             """
             UPDATE diseno_subcategorias
@@ -288,7 +289,7 @@ def update_subcategory(subcategory_id, name):
 
 def set_subcategory_active(subcategory_id, active):
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         cursor = connection.execute(
             """
             UPDATE diseno_subcategorias
@@ -303,7 +304,7 @@ def set_subcategory_active(subcategory_id, active):
 
 
 def delete_subcategory(subcategory_id):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         design_count = connection.execute(
             "SELECT COUNT(*) FROM disenos WHERE subcategory_id = ?",
             (subcategory_id,),
@@ -335,13 +336,13 @@ def list_designs(include_archived=False) -> List[DesignCatalogRecord]:
     query += """
         ORDER BY d.category_id, d.subcategory_id, d.design_number
     """
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         return [_design_record(row) for row in connection.execute(query).fetchall()]
 
 
 def get_design(design_id: int):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute(
             """
@@ -481,7 +482,7 @@ def _validate_design_fields(
 def create_design(
     category_id, subcategory_id, name, configuration=None
 ) -> int:
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         name = _validate_design_fields(
             connection, category_id, subcategory_id, name
@@ -511,7 +512,7 @@ def create_design(
 def update_design(
     design_id, category_id, subcategory_id, name, configuration=None
 ):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         existing = connection.execute(
             """
@@ -560,7 +561,7 @@ def update_design(
 
 
 def set_design_active(design_id: int, active: bool) -> None:
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         cursor = connection.execute(
             "UPDATE disenos SET activo = ? WHERE id = ?",
             (int(active), design_id),
@@ -571,7 +572,7 @@ def set_design_active(design_id: int, active: bool) -> None:
 
 
 def delete_design_record(design_id: int) -> None:
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         cursor = connection.execute(
             "DELETE FROM disenos WHERE id = ?", (design_id,)
         )

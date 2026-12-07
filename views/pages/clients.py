@@ -67,7 +67,7 @@ def _client_form_values(prefix, client=None):
         submitted = st.form_submit_button(
             "Guardar cambios" if client else "Registrar cliente",
             type="primary",
-            use_container_width=True,
+            width="stretch",
             disabled=bool(client and not confirm_update),
         )
 
@@ -141,7 +141,7 @@ def render_clients_page():
         }
         for client in clients
     ])
-    st.dataframe(table, use_container_width=True, hide_index=True)
+    st.dataframe(table, width="stretch", hide_index=True)
 
     selected_id = st.selectbox(
         "Seleccionar cliente para editar",

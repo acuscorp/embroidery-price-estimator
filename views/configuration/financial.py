@@ -1,9 +1,15 @@
 import streamlit as st
 
-from repositories.configuration_repository import DATA_STATUS_OPTIONS
+from repositories.configuration_repository import (
+    DATA_STATUS_OPTIONS,
+    QUOTE_MODES,
+    TIME_RATE_MODES,
+)
 from services.quote_calculations import (
+    build_time_rate_tiers_preview,
     calculate_financials,
     collect_data_certainty_notices,
+    validate_time_rate_tiers,
 )
 from views.configuration.state import ensure_configuration_state
 
@@ -93,7 +99,7 @@ def render_financial_config():
     monthly_costs = st.data_editor(
         st.session_state.monthly_costs,
         num_rows="dynamic",
-        use_container_width=True,
+        width="stretch",
         column_config={
             "Concepto": st.column_config.TextColumn("Concepto", required=True),
             "Activo": st.column_config.CheckboxColumn("Activo", default=True),
@@ -265,5 +271,85 @@ def render_financial_config():
             "Tarifa Escenario Deseado",
             f"${financial['desired_rate']:,.4f} / min",
             help="Gastos del taller + meta deseada entre minutos productivos.",
+        )
+
+    st.subheader("Modalidad inicial y tramos para Cotización Rápida (por tiempo)")
+    st.caption(
+        "Define qué modalidad se abre por defecto y cuánto deseas ganar libre al mes "
+        "según la cantidad de piezas iguales de un mismo diseño. Puedes usar la "
+        "tarifa calculada automáticamente o fijar/redondear una tarifa manual ($/min)."
+    )
+    st.selectbox(
+        "Modalidad predeterminada al iniciar una cotización nueva",
+        options=QUOTE_MODES,
+        format_func=lambda m: (
+            "Cotización Rápida (por tiempo)"
+            if m == "rapida"
+            else "Cotización Detallada"
+        ),
+        key="default_quote_mode",
+    )
+    edited_time_tiers = st.data_editor(
+        st.session_state.time_rate_tiers,
+        num_rows="dynamic",
+        width="stretch",
+        column_config={
+            "Desde piezas": st.column_config.NumberColumn(
+                "Desde piezas", min_value=1, step=1, format="%d", required=True
+            ),
+            "Hasta piezas": st.column_config.NumberColumn(
+                "Hasta piezas (usa 1000000000 para 50+)",
+                min_value=1,
+                step=1,
+                format="%d",
+                required=True,
+            ),
+            "Meta mensual ($)": st.column_config.NumberColumn(
+                "Meta libre mensual ($)",
+                min_value=0.0,
+                step=500.0,
+                format="$%.2f",
+                required=True,
+            ),
+            "Modo tarifa": st.column_config.SelectboxColumn(
+                "Modo de tarifa",
+                options=TIME_RATE_MODES,
+                default="calculada",
+                required=True,
+            ),
+            "Tarifa manual ($/min)": st.column_config.NumberColumn(
+                "Tarifa manual ($/min, si modo=manual)",
+                min_value=0.0,
+                step=0.1,
+                format="$%.4f",
+            ),
+        },
+        key="time_rate_tiers_editor",
+    )
+    st.session_state.time_rate_tiers = edited_time_tiers
+    for tier_issue in validate_time_rate_tiers(edited_time_tiers):
+        st.warning(tier_issue)
+
+    tier_preview = build_time_rate_tiers_preview(edited_time_tiers, financial)
+    if not tier_preview.empty:
+        st.caption("Vista previa en vivo de tarifas por minuto por tramo:")
+        st.dataframe(
+            tier_preview,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "Meta libre mensual ($)": st.column_config.NumberColumn(
+                    format="$%.2f"
+                ),
+                "Recuperación mensual ($)": st.column_config.NumberColumn(
+                    format="$%.2f"
+                ),
+                "Tarifa calculada ($/min)": st.column_config.NumberColumn(
+                    format="$%.4f"
+                ),
+                "Tarifa efectiva ($/min)": st.column_config.NumberColumn(
+                    format="$%.4f"
+                ),
+            },
         )
     return financial

@@ -263,7 +263,7 @@ def render_designs_page():
             }
             for design in filtered
         ])
-        st.dataframe(display, use_container_width=True, hide_index=True)
+        st.dataframe(display, width="stretch", hide_index=True)
     else:
         st.info("No hay diseños en el catálogo que coincidan con la búsqueda.")
 

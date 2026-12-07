@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -35,7 +36,7 @@ def _normalize_image(image_bytes: bytes) -> bytes:
 
 
 def list_design_images(design_id: int) -> List[DesignImageRecord]:
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         rows = connection.execute(
             """
@@ -62,7 +63,7 @@ def create_design_image(design_id: int, image_bytes: bytes,
     image_path.write_bytes(normalized)
     now = datetime.now().isoformat(timespec="seconds")
     try:
-        with sqlite3.connect(DB_PATH) as connection:
+        with closing(sqlite3.connect(DB_PATH)) as connection, connection:
             exists = connection.execute(
                 "SELECT 1 FROM disenos WHERE id = ?", (design_id,)
             ).fetchone()
@@ -101,7 +102,7 @@ def update_design_image(image_id: int, caption: str,
 
     now = datetime.now().isoformat(timespec="seconds")
     try:
-        with sqlite3.connect(DB_PATH) as connection:
+        with closing(sqlite3.connect(DB_PATH)) as connection, connection:
             row = connection.execute(
                 "SELECT filename FROM diseno_imagenes WHERE id = ?",
                 (image_id,),
@@ -138,7 +139,7 @@ def update_design_image(image_id: int, caption: str,
 
 
 def delete_design_image(image_id: int) -> None:
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         row = connection.execute(
             "SELECT filename FROM diseno_imagenes WHERE id = ?",
             (image_id,),

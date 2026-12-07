@@ -318,7 +318,7 @@ def render_order_config(
                 "Guardar ficha de cliente ahora",
                 on_click=_register_client_from_quote,
                 disabled=not (nombres.strip() or empresa.strip()),
-                use_container_width=True,
+                width="stretch",
                 key="register_client_inline_btn",
             )
 
@@ -340,11 +340,10 @@ def render_order_config(
     op_cols = st.columns(4)
     with op_cols[0]:
         today = datetime.now().date()
-        existing_delivery = st.session_state.get("delivery_date", today)
+        existing_delivery = st.session_state.setdefault("delivery_date", today)
         min_date = min(today, existing_delivery)
         delivery_date = st.date_input(
             "Fecha estimada de entrega",
-            value=existing_delivery,
             min_value=min_date,
             key="delivery_date",
         )

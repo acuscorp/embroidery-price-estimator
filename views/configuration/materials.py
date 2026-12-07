@@ -29,7 +29,7 @@ def render_material_config():
     materials = st.data_editor(
         materials,
         num_rows="dynamic",
-        use_container_width=True,
+        width="stretch",
         column_config={
             "Material": st.column_config.TextColumn("Material", required=True),
             "Activo": st.column_config.CheckboxColumn("Activo", default=True),
@@ -160,7 +160,7 @@ def render_design_materials(item, materials, prefix):
     )
     consumption = st.data_editor(
         consumption,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         column_config={
             "Material": st.column_config.TextColumn(disabled=True),
@@ -177,7 +177,7 @@ def render_design_materials(item, materials, prefix):
     if not details.empty:
         st.dataframe(
             details,
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
             column_config={
                 "Costo por unidad ($)": st.column_config.NumberColumn(

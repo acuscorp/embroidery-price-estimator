@@ -774,6 +774,9 @@ def calculate_multi_design_quote(
             item.get("cabezales_simultaneos", default_simultaneous)
         )
         manual_share = order_manual_total * (qty / total_qty)
+        digitization_cost = _non_negative_float(
+            item.get("digitalizacion_importe"), 0.0
+        )
         base_calc = calculate_design_line(
             qty,
             heads,
@@ -782,7 +785,7 @@ def calculate_multi_design_quote(
             item.get("minutos_adicionales", 0.0),
             financial["allocation_rate"],
             mat_total,
-            0.0,
+            digitization_cost,
             0.0,
             simultaneous_heads=simultaneous,
             piece_manual_minutes=item.get("manual_fuera_pieza_min", 0.0),
@@ -804,6 +807,7 @@ def calculate_multi_design_quote(
             "cabezales_usados": heads,
             "cabezales_simultaneos": simultaneous,
             "materiales_total": mat_total,
+            "digitalizacion_importe": digitization_cost,
             "costo_antes_otros_directos": base_calc["cost_total"],
         })
 
@@ -835,7 +839,7 @@ def calculate_multi_design_quote(
             row.get("minutos_adicionales", 0.0),
             financial["allocation_rate"],
             row["materiales_total"],
-            share,
+            _non_negative_float(row.get("digitalizacion_importe"), 0.0) + share,
             0.0,
             simultaneous_heads=row["cabezales_simultaneos"],
             piece_manual_minutes=row.get("manual_fuera_pieza_min", 0.0),
@@ -851,7 +855,9 @@ def calculate_multi_design_quote(
         )
         updated = dict(row)
         updated.update(final)
-        updated["otros_directos_asignados"] = share
+        updated["otros_directos_asignados"] = (
+            _non_negative_float(row.get("digitalizacion_importe"), 0.0) + share
+        )
         updated["margen_pct"] = float(eff_margin_pct)
         updated["descuento_pct"] = float(applied_discount_pct)
         updated["max_discount_pct"] = line_max_discount_pct
@@ -1089,3 +1095,410 @@ def validate_quote(
     if margin_tiers is not None:
         issues.extend(validate_margin_tiers(margin_tiers))
     return issues
+
+
+def format_time_tier_range(desde: int, hasta: int) -> str:
+    start = max(1, int(desde))
+    end = max(start, int(hasta))
+    if start == end:
+        return f"{start}"
+    if end >= 1_000_000:
+        return f"{start}+"
+    return f"{start}–{end}"
+
+
+def validate_time_rate_tiers(time_rate_tiers: Any) -> List[str]:
+    issues: List[str] = []
+    rows = _to_records(time_rate_tiers)
+    if not rows:
+        issues.append(
+            "Debes configurar al menos un tramo en la tabla de tarifas por tiempo."
+        )
+        return issues
+
+    has_incomplete = False
+    has_invalid_bounds = False
+    has_invalid_goal = False
+    has_invalid_mode = False
+    has_invalid_manual_rate = False
+    valid_ranges: List[Tuple[int, int]] = []
+
+    for row in rows:
+        desde_f = _finite_float(row.get("Desde piezas"))
+        hasta_f = _finite_float(row.get("Hasta piezas"))
+        goal_f = _finite_float(row.get("Meta mensual ($)"))
+        mode = str(row.get("Modo tarifa") or "calculada").strip().casefold()
+        manual_f = _finite_float(row.get("Tarifa manual ($/min)", 0.0))
+
+        if desde_f is None or hasta_f is None or goal_f is None or manual_f is None:
+            has_incomplete = True
+            continue
+
+        desde = int(round(desde_f))
+        hasta = int(round(hasta_f))
+        if desde < 1 or desde > hasta:
+            has_invalid_bounds = True
+        else:
+            valid_ranges.append((desde, hasta))
+
+        if goal_f < 0.0:
+            has_invalid_goal = True
+        if mode not in ("calculada", "manual"):
+            has_invalid_mode = True
+        elif mode == "manual" and manual_f <= 0.0:
+            has_invalid_manual_rate = True
+        elif manual_f < 0.0:
+            has_invalid_manual_rate = True
+
+    if has_incomplete:
+        issues.append(
+            "Revisa los tramos por tiempo: 'Desde piezas', 'Hasta piezas', "
+            "'Meta mensual ($)' y 'Tarifa manual ($/min)' deben ser numéricos."
+        )
+    if has_invalid_bounds:
+        issues.append(
+            "Revisa los límites de los tramos por tiempo: deben iniciar en 1 o más "
+            "y 'Desde piezas' no puede superar 'Hasta piezas'."
+        )
+    if has_invalid_goal:
+        issues.append(
+            "La meta mensual de cada tramo por tiempo debe ser mayor o igual a $0.00."
+        )
+    if has_invalid_mode:
+        issues.append(
+            "El modo de tarifa de cada tramo debe ser 'calculada' o 'manual'."
+        )
+    if has_invalid_manual_rate:
+        issues.append(
+            "Cuando un tramo usa modo 'manual', su 'Tarifa manual ($/min)' debe ser mayor que $0.00."
+        )
+
+    if valid_ranges:
+        ordered = sorted(valid_ranges, key=lambda pair: (pair[0], pair[1]))
+        if ordered[0][0] != 1:
+            issues.append(
+                f"El primer tramo por tiempo debe iniciar en 1 pieza (actualmente inicia en {ordered[0][0]})."
+            )
+        for (prev_start, prev_end), (curr_start, curr_end) in zip(
+            ordered, ordered[1:]
+        ):
+            if curr_start <= prev_end:
+                issues.append(
+                    f"Hay tramos por tiempo traslapados ({prev_start}-{prev_end} y "
+                    f"{curr_start}-{curr_end})."
+                )
+                break
+            if curr_start > prev_end + 1:
+                issues.append(
+                    f"Hay un hueco sin cubrir entre {prev_end} y {curr_start} piezas "
+                    "en la tabla de tramos por tiempo."
+                )
+                break
+
+    return issues
+
+
+def resolve_time_tier_rate(
+    time_rate_tiers: Any,
+    quantity: int,
+    financial: Dict[str, Any],
+) -> Dict[str, Any]:
+    qty = max(1, int(quantity))
+    rows = _to_records(time_rate_tiers)
+    productive_minutes = _non_negative_float(
+        financial.get("productive_minutes", 0.0)
+    )
+    separate_op = bool(financial.get("separate_operator_resource", False))
+    denom = productive_minutes * 2.0 if separate_op else productive_minutes
+    base_recovery = _non_negative_float(
+        financial.get("monthly_pool", 0.0)
+    ) + _non_negative_float(
+        financial.get(
+            "monthly_labor_pool",
+            financial.get("operator_monthly_pay", 0.0),
+        )
+    )
+
+    parsed_tiers: List[Dict[str, Any]] = []
+    for row in rows:
+        desde_f = _finite_float(row.get("Desde piezas"))
+        hasta_f = _finite_float(row.get("Hasta piezas"))
+        goal_f = _finite_float(row.get("Meta mensual ($)"))
+        if desde_f is None or hasta_f is None or goal_f is None:
+            continue
+        desde = max(1, int(round(desde_f)))
+        hasta = max(desde, int(round(hasta_f)))
+        mode = str(row.get("Modo tarifa") or "calculada").strip().casefold()
+        if mode not in ("calculada", "manual"):
+            mode = "calculada"
+        manual_rate = _non_negative_float(row.get("Tarifa manual ($/min)"), 0.0)
+        goal = max(0.0, goal_f)
+        calc_rate = (base_recovery + goal) / denom if denom > 0 else 0.0
+        eff_rate = (
+            manual_rate if (mode == "manual" and manual_rate > 0.0) else calc_rate
+        )
+        parsed_tiers.append({
+            "desde_piezas": desde,
+            "hasta_piezas": hasta,
+            "tier_label": format_time_tier_range(desde, hasta),
+            "monthly_goal": goal,
+            "mode": mode,
+            "manual_rate": manual_rate,
+            "calculated_rate": calc_rate,
+            "effective_rate": eff_rate,
+        })
+
+    if not parsed_tiers:
+        fallback_rate = _non_negative_float(
+            financial.get("desired_rate", financial.get("allocation_rate", 0.0))
+        )
+        fallback_goal = _non_negative_float(
+            financial.get("monthly_goal_desired", financial.get("monthly_goal", 0.0))
+        )
+        return {
+            "desde_piezas": 1,
+            "hasta_piezas": 1_000_000_000,
+            "tier_label": "1+",
+            "monthly_goal": fallback_goal,
+            "mode": "calculada",
+            "manual_rate": 0.0,
+            "calculated_rate": fallback_rate,
+            "effective_rate": fallback_rate,
+        }
+
+    parsed_tiers.sort(key=lambda t: (t["desde_piezas"], t["hasta_piezas"]))
+    for tier in parsed_tiers:
+        if tier["desde_piezas"] <= qty <= tier["hasta_piezas"]:
+            return tier
+    if qty < parsed_tiers[0]["desde_piezas"]:
+        return parsed_tiers[0]
+    return parsed_tiers[-1]
+
+
+def build_time_rate_tiers_preview(
+    time_rate_tiers: Any,
+    financial: Dict[str, Any],
+) -> Any:
+    rows = _to_records(time_rate_tiers)
+    base_recovery = _non_negative_float(
+        financial.get("monthly_pool", 0.0)
+    ) + _non_negative_float(
+        financial.get(
+            "monthly_labor_pool",
+            financial.get("operator_monthly_pay", 0.0),
+        )
+    )
+    productive_minutes = _non_negative_float(
+        financial.get("productive_minutes", 0.0)
+    )
+    separate_op = bool(financial.get("separate_operator_resource", False))
+    denom = productive_minutes * 2.0 if separate_op else productive_minutes
+
+    preview_rows: List[Dict[str, Any]] = []
+    for row in rows:
+        desde_f = _finite_float(row.get("Desde piezas"))
+        hasta_f = _finite_float(row.get("Hasta piezas"))
+        goal_f = _finite_float(row.get("Meta mensual ($)"))
+        if desde_f is None or hasta_f is None or goal_f is None:
+            continue
+        desde = max(1, int(round(desde_f)))
+        hasta = max(desde, int(round(hasta_f)))
+        goal = max(0.0, goal_f)
+        mode = str(row.get("Modo tarifa") or "calculada").strip().casefold()
+        manual_rate = _non_negative_float(row.get("Tarifa manual ($/min)"), 0.0)
+        total_recovery = base_recovery + goal
+        calc_rate = total_recovery / denom if denom > 0 else 0.0
+        eff_rate = (
+            manual_rate if (mode == "manual" and manual_rate > 0.0) else calc_rate
+        )
+        preview_rows.append({
+            "Tramo (piezas iguales)": format_time_tier_range(desde, hasta),
+            "Meta libre mensual ($)": goal,
+            "Recuperación mensual ($)": total_recovery,
+            "Tarifa calculada ($/min)": calc_rate,
+            "Modo": "Manual" if mode == "manual" else "Calculada",
+            "Tarifa efectiva ($/min)": eff_rate,
+        })
+
+    columns = [
+        "Tramo (piezas iguales)",
+        "Meta libre mensual ($)",
+        "Recuperación mensual ($)",
+        "Tarifa calculada ($/min)",
+        "Modo",
+        "Tarifa efectiva ($/min)",
+    ]
+    return _to_table(preview_rows, columns)
+
+
+def calculate_quick_multi_design_quote(
+    design_items: Sequence[Dict[str, Any]],
+    extras_total: float,
+    financial: Dict[str, Any],
+    time_rate_tiers: Any,
+    *,
+    apply_extra_margin: bool = False,
+    extra_margin_pct: int = 0,
+    apply_discount: bool = False,
+    discount_pct: int = 0,
+) -> Tuple[List[Dict[str, Any]], float]:
+    eff_margin_pct = max(0, int(extra_margin_pct)) if apply_extra_margin else 0
+    eff_discount_pct = (
+        min(99, max(0, int(discount_pct))) if apply_discount else 0
+    )
+    min_rate = _non_negative_float(financial.get("min_rate", 0.0))
+
+    preliminary: List[Dict[str, Any]] = []
+    for item in design_items:
+        qty = max(1, int(item.get("cantidad", 1)))
+        run_minutes, run_source = resolve_embroidery_run_minutes(item)
+        tier_info = resolve_time_tier_rate(time_rate_tiers, qty, financial)
+        eff_rate = tier_info["effective_rate"]
+        time_base_total = qty * run_minutes * eff_rate
+        min_floor_total = qty * run_minutes * min_rate
+        preliminary.append({
+            **item,
+            "cantidad": qty,
+            "bordado_minutos_efectivos": run_minutes,
+            "fuente_tiempo_bordado": run_source,
+            "tarifa_minuto_aplicada": eff_rate,
+            "tramo_tiempo_aplicado": tier_info["tier_label"],
+            "meta_tramo_aplicada": tier_info["monthly_goal"],
+            "modo_tarifa_aplicada": tier_info["mode"],
+            "time_base_total": time_base_total,
+            "min_floor_total": min_floor_total,
+        })
+
+    weights = [row["time_base_total"] for row in preliminary]
+    if sum(weights) <= 0:
+        weights = [float(row["cantidad"]) for row in preliminary]
+    shares = _prorate_amount(_non_negative_float(extras_total), weights)
+
+    line_discount_limits = [
+        calculate_max_discount_pct(
+            row["min_floor_total"] + share,
+            row["time_base_total"] + share,
+        )
+        for row, share in zip(preliminary, shares)
+    ]
+    max_discount_pct = min(line_discount_limits, default=0)
+    applied_discount_pct = min(eff_discount_pct, max_discount_pct)
+
+    calculated: List[Dict[str, Any]] = []
+    for row, share, line_max_disc in zip(
+        preliminary, shares, line_discount_limits
+    ):
+        qty = row["cantidad"]
+        run_minutes = row["bordado_minutos_efectivos"]
+        base_total = row["time_base_total"] + share
+        min_base_total = row["min_floor_total"] + share
+        adj = apply_general_adjustments(
+            base_total, qty, eff_margin_pct, applied_discount_pct
+        )
+        min_adj = apply_general_adjustments(
+            min_base_total, qty, eff_margin_pct, applied_discount_pct
+        )
+        total_design_minutes = qty * run_minutes
+        updated = dict(row)
+        updated.update({
+            "effective_heads": 1,
+            "runs": qty,
+            "machine_minutes": total_design_minutes,
+            "setup_out_minutes": 0.0,
+            "piece_manual_out_minutes": 0.0,
+            "order_manual_share_minutes": 0.0,
+            "in_cycle_manual_minutes": 0.0,
+            "shop_minutes": total_design_minutes,
+            "operator_minutes": 0.0,
+            "combined_order_minutes": total_design_minutes,
+            "allocation_cost": row["time_base_total"],
+            "materiales_total": 0.0,
+            "otros_directos_asignados": share,
+            "cost_total": base_total,
+            "cost_unit": base_total / qty,
+            "gross_price_total": adj["gross_total"],
+            "gross_price_unit": adj["gross_unit"],
+            "discount_amount": adj["discount_amount"],
+            "price_total": adj["net_total"],
+            "price_unit": adj["net_unit"],
+            "breakeven_total": None,
+            "breakeven_unit": None,
+            "min_base_total": min_base_total,
+            "min_price_total": min_adj["net_total"],
+            "min_price_unit": min_adj["net_unit"],
+            "desired_base_total": base_total,
+            "desired_price_total": adj["net_total"],
+            "desired_price_unit": adj["net_unit"],
+            "margen_pct": float(eff_margin_pct),
+            "descuento_pct": float(applied_discount_pct),
+            "max_discount_pct": line_max_disc,
+        })
+        calculated.append(updated)
+
+    return calculated, 0.0
+
+
+def evaluate_locked_quote_real_cost(
+    locked_commercial: Dict[str, Any],
+    detailed_items: Sequence[Dict[str, Any]],
+    financial: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    breakeven_total = float(
+        sum(
+            _non_negative_float(item.get("breakeven_total"), 0.0)
+            for item in detailed_items
+        )
+    )
+    min_reference_total = float(
+        sum(
+            _non_negative_float(item.get("min_base_total"), 0.0)
+            for item in detailed_items
+        )
+    )
+    materials_total = float(
+        sum(
+            _non_negative_float(item.get("materiales_total"), 0.0)
+            for item in detailed_items
+        )
+    )
+    total_qty = max(
+        1,
+        sum(max(1, int(item.get("cantidad", 1))) for item in detailed_items),
+    )
+    locked_subtotal_sin_iva = _non_negative_float(
+        locked_commercial.get(
+            "subtotal_sin_iva", locked_commercial.get("precio_total", 0.0)
+        )
+    )
+    real_profit_total = locked_subtotal_sin_iva - breakeven_total
+    below_breakeven = (locked_subtotal_sin_iva + 1e-6) < breakeven_total
+    below_min_goal = (not below_breakeven) and (
+        (locked_subtotal_sin_iva + 1e-6) < min_reference_total
+    )
+
+    alerts: List[str] = []
+    if below_breakeven:
+        alerts.append(
+            "ALERTA DE RENTABILIDAD: El precio respetado al cliente "
+            f"(${locked_subtotal_sin_iva:,.2f} sin IVA) queda por debajo de tu "
+            f"costo real de producción (${breakeven_total:,.2f})."
+        )
+    elif below_min_goal:
+        alerts.append(
+            "AVISO DE RENTABILIDAD: El precio respetado al cliente "
+            f"(${locked_subtotal_sin_iva:,.2f} sin IVA) cubre tu costo real "
+            f"(${breakeven_total:,.2f}), pero queda debajo de la referencia de "
+            f"tu Meta Mínima (${min_reference_total:,.2f})."
+        )
+
+    return {
+        "costo_equilibrio_total": breakeven_total,
+        "costo_equilibrio_unitario": breakeven_total / total_qty,
+        "referencia_minima_total": min_reference_total,
+        "materiales_total": materials_total,
+        "utilidad_real_total": real_profit_total,
+        "utilidad_real_unitaria": real_profit_total / total_qty,
+        "debajo_equilibrio": below_breakeven,
+        "debajo_meta_minima": below_min_goal,
+        "alertas_rentabilidad": alerts,
+    }

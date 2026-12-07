@@ -1,8 +1,8 @@
 # Especificación: modelo de cotización de bordados, capacidad, materiales y precios por diseño
 
-- **Estado:** Aprobada para implementación (1 de diciembre de 2026).
+- **Estado:** Aprobada para implementación (1 de diciembre de 2026); actualizada el 7 de diciembre de 2026 con modalidades Rápida/Detallada.
 - **Alcance:** definir las reglas financieras, operativas, de configuración y de interfaz del módulo Cotizador y su motor de cálculo compartido sobre SQLite.
-- **Relación con otras especificaciones:** complementa [`specs/pedidos/spec.md`](../pedidos/spec.md) respetando sus contratos de snapshots (`Q-01` a `Q-05`, `NFR-01`, `NFR-04`, `NFR-05`).
+- **Relación con otras especificaciones:** complementa [`specs/pedidos/spec.md`](../pedidos/spec.md) respetando sus contratos de snapshots (`Q-01` a `Q-05`, `NFR-01`, `NFR-04`, `NFR-05`) e integra la ampliación [`specs/002-cotizacion-rapida-tiempo/spec.md`](../002-cotizacion-rapida-tiempo/spec.md).
 
 ## Principio rector
 
@@ -23,16 +23,22 @@
   - Telcel: `$50.00`
 - **Sueldo adicional de operador**: `$0.00` (el operador es el titular del taller y su remuneración objetivo proviene de la meta mensual).
 - **Metas mensuales (después de gastos del taller y antes de impuestos personales)**:
-  - Escenario Mínimo: `$35,000.00`
-  - Escenario Deseado: `$47,000.00`
-- **Jornada base**: `8` horas/día, `26` días/mes (`12,480` minutos brutos/mes).
+  - Escenario Mínimo: `$40,000.00`
+  - Escenario Deseado: `$60,000.00`
+- **Jornada base**: `8` horas/día, `26` días/mes (`12,480` minutos brutos/mes) y **tiempo improductivo inicial en `0%` por defecto** (`12,480` minutos productivos/mes iniciales, totalmente editable en Configuración cuando se desee descontar tiempos muertos).
+- **Tabla semilla editable de tramos por tiempo y meta libre mensual (para `Cotización Rápida por tiempo`, por piezas iguales de un mismo diseño)**:
+  - `1` pieza: meta libre mensual `$60,000.00`; tarifa manual inicial `$5.00/min`
+  - `2` a `11` piezas: meta libre mensual `$52,000.00`; tarifa manual inicial `$4.50/min`
+  - `12` a `49` piezas: meta libre mensual `$47,000.00`; tarifa manual inicial `$4.00/min`
+  - `50` o más piezas: meta libre mensual `$40,000.00`; tarifa manual inicial `$3.50/min`
+  - Las tarifas manuales iniciales corresponden a los precios redondeados de la hoja `costos por modelo` en `cotizaciones de bordados.xlsx`. Se conservan por ahora con jornada de `26` días (`12,480` minutos/mes); el modo calculado según gastos y capacidad permanece disponible como alternativa editable.
 - **Materiales directos**:
   - Hilo superior: `$45.00` por `5,000 m` (`$0.009000/m`).
   - Hilo de bobina: `$220.00` por `144 bobinas × 200 m = 28,800 m` (`$0.00763889/m`).
   - Pellón: `$900.00` por rollo de `100 m × 1.4 m = 1,400,000 cm²` (`140 m²`, `$0.000642857/cm²`).
 
 ### 2. Datos estimados / provisionales (marcados explícitamente como `Estimado`)
-- **Tiempo improductivo mensual**: `10%` provisional $\rightarrow$ `11,232` minutos productivos mensuales.
+- **Tiempo improductivo mensual**: inicia en `0%` por defecto en instalaciones nuevas y permanece editable (si el negocio captura un `% > 0` provisional, como `10%`, puede marcarlo como `Estimado` o `Confirmado`).
 - **Holgura sugerida de corte de pellón por lado**: `3.5 cm` por lado sobre el ancho y alto del diseño (editable en Configuración y en cada diseño).
 
 ### 3. Datos pendientes por confirmar (en `$0.00` con estado `Pendiente` y alerta visible)
@@ -125,13 +131,25 @@
 ### C-12 — Motor de cálculo desacoplado de Streamlit
 1. Toda la lógica de cálculo financiero, materiales, pellón, Wilcom, precios por diseño y cantidad, validaciones y armado de payload vive en `services/quote_calculations.py` operando sobre estructuras estándar de Python (con adaptadores opcionales para `pandas.DataFrame`), permitiendo su uso idéntico desde Streamlit, pruebas unitarias puras o herramientas de terminal conectadas a `cotizaciones.db`.
 
+### C-13 — Modalidades de cotización: `Cotización Rápida (por tiempo)` y `Cotización Detallada`
+1. Al elaborar una cotización, el usuario elige explícitamente entre dos modalidades (especificadas en [`specs/002-cotizacion-rapida-tiempo/spec.md`](../002-cotizacion-rapida-tiempo/spec.md)):
+   - **Ambas modalidades** calculan el precio base comercial por tiempo: cada diseño toma el tramo de tarifa por minuto correspondiente exclusivamente a su propia cantidad de piezas iguales y calcula `Minutos_corrida × tarifa_tramo`. Margen y descuento son opcionales y aplican al precio del bordado. Ponchado (una vez por diseño) y otros costos directos por categoría (total del pedido) se agregan aparte y se muestran al cliente.
+   - **`Cotización Rápida (por tiempo)`** exige los datos mínimos de trazabilidad (**Cliente**, **Fecha estimada de entrega** y, por diseño, **Categoría, Subcategoría, Nombre, Ancho/Alto mayores a cero, piezas iguales ≥ 1 y Tiempo de corrida `hh:mm:ss` > 0**). Se guarda como **`Costo real: Pendiente`** sin inventar costos internos parciales.
+   - **`Cotización Detallada`** conserva el costeo interno de materiales y producción. Metas, cabezales y tiempos determinan el costo real y la rentabilidad, pero no sustituyen el precio comercial por tiempo. El cálculo de materiales no cambia.
+   - **`Cotización Detallada`**: requiere y utiliza todos los parámetros técnicos del bordado (`C-02` a `C-08`: cabezales/corridas, preparación y tiempos manuales, hilos de Wilcom, corte de pellón y costos directos), guardándose desde el inicio con **`Costo real: Completo`**.
+2. **Privacidad comercial estricta en ambas modalidades**: en el documento para el cliente (`PDF para cliente`) jamás se muestran tarifas por minuto, metas mensuales, costos de materiales, tiempos de taller, costos de equilibrio ni el estado interno del costeo; el cliente únicamente visualiza precios unitarios e importes de venta.
+
+### C-14 — Completado diferido de Costo Real respetando el precio al cliente
+1. Cualquier cotización guardada en modalidad `Cotización Rápida (por tiempo)` con **`Costo real: Pendiente`** puede abrirse posteriormente para capturar los datos técnicos faltantes de producción (cabezales y simultaneidad, preparación fija fuera de ciclo, tiempos manuales, consumos de hilo superior y bobina, corte de pellón y costos directos).
+2. Al guardar ese completado técnico, **el precio unitario y el importe total cotizados originalmente al cliente permanecen congelados/respetados**, el sistema calcula para control interno el **Costo Real de Producción** y la utilidad/diferencia neta real frente al precio respetado (emitiendo alerta interna si el precio respetado quedara por debajo del costo de equilibrio o de la referencia mínima), y actualiza el estado de la cotización a **`Costo real: Completo`**.
+
 ---
 
-## Caso de verificación numérica (`xv leslie.EMB`)
+## Caso de verificación numérica (`xv leslie.EMB` en `Cotización Detallada` con valores semilla)
 
-Con $G = \$7,740$, $S = \$0$, $M_{\text{mín}} = \$35,000$, $M_{\text{des}} = \$47,000$, $C_{\text{mes}} = 11,232\text{ min}$:
-- $r_{\text{eq}} = \$0.68910256/\text{min}$, $r_{\text{mín}} = \$3.80519943/\text{min}$, $r_{\text{des}} = \$4.87357550/\text{min}$.
+Con $G = \$7,740$, $S = \$0$, $M_{\text{mín}} = \$40,000$, $M_{\text{des}} = \$60,000$, $C_{\text{mes}} = 12,480\text{ min}$ (26 días, 0% improductivo):
+- $r_{\text{eq}} = \$0.62019231/\text{min}$, $r_{\text{mín}} = \$3.82532051/\text{min}$, $r_{\text{des}} = \$5.42788462/\text{min}$.
 - Diseño `xv leslie.EMB`: `130.9 × 136.8 mm`, `0:11:55` ($11.916667\text{ min}$), `2` cabezales simultáneos, hilo superior `36.96 m` ($\$0.33264$), bobina `11.09 m` ($\$0.08472$), pellón corte `20 × 21 cm = 420 cm²` ($\$0.27000$) $\rightarrow C_{\text{mat/pza}} = \$0.687355$, preparación fija fuera de ciclo $= 15\text{ min}$, margen adicional $= 0\%$:
-  - **1 pieza** ($1$ corrida, $26.9167\text{ min}$): Equilibrio **$\$19.24$** | Mínimo **$\$103.11$** | Deseado **$\$131.87$**.
-  - **2 piezas** ($1$ corrida, $26.9167\text{ min}$): Equilibrio **$\$9.96$/pza** ($\$19.92$) | Mínimo **$\$51.90$/pza** ($\$103.80$) | Deseado **$\$66.28$/pza** ($\$132.56$).
-  - **10 piezas** ($5$ corridas, $74.5833\text{ min}$): Equilibrio **$\$5.83$/pza** ($\$58.27$) | Mínimo **$\$29.07$/pza** ($\$290.68$) | Deseado **$\$37.04$/pza** ($\$370.36$).
+  - **1 pieza** ($1$ corrida, $26.9167\text{ min}$): Equilibrio **$\$17.38$** | Mínimo **$\$103.65$** | Deseado **$\$146.79$**.
+  - **2 piezas** ($1$ corrida, $26.9167\text{ min}$): Equilibrio **$\$9.03$/pza** ($\$18.07$) | Mínimo **$\$52.17$/pza** ($\$104.34$) | Deseado **$\$73.74$/pza** ($\$147.48$).
+  - **10 piezas** ($5$ corridas, $74.5833\text{ min}$): Equilibrio **$\$5.31$/pza** ($\$53.13$) | Mínimo **$\$29.22$/pza** ($\$292.18$) | Deseado **$\$41.17$/pza** ($\$411.70$).

@@ -40,6 +40,14 @@ class DesignCategoryRecord(TypedDict):
     activo: int
 
 
+class TimeRateTierRecord(TypedDict, total=False):
+    desde_piezas: int
+    hasta_piezas: int
+    meta_mensual: float
+    modo_tarifa: str
+    tarifa_manual_min: float
+
+
 class DesignImageRecord(TypedDict):
     id: int
     design_id: int
@@ -64,6 +72,7 @@ class DesignQuoteLine(TypedDict, total=False):
     ancho_cm: float
     alto_cm: float
     cantidad: int
+    digitalizacion_importe: float
     cabezales_usados: int
     cabezales_simultaneos: bool
     bordado_minutos: float
@@ -120,6 +129,9 @@ class DesignPriceResult(TypedDict, total=False):
     desired_base_total: float
     desired_price_total: float
     desired_price_unit: float
+    tarifa_minuto_aplicada: float
+    tramo_tiempo_aplicado: str
+    meta_tramo_aplicada: float
 
 
 class QuotedDesignLine(DesignQuoteLine, DesignPriceResult):

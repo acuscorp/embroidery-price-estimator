@@ -2,6 +2,7 @@ import copy
 import json
 import sqlite3
 import unicodedata
+from contextlib import closing
 from datetime import datetime
 
 from models.designs import DESIGN_CATEGORIES
@@ -9,6 +10,16 @@ import repositories.quote_repository as quote_repository
 
 
 DATA_STATUS_OPTIONS = ["Confirmado", "Estimado", "Pendiente"]
+TIME_RATE_MODES = ["calculada", "manual"]
+QUOTE_MODES = ["rapida", "detallada"]
+
+TIME_RATE_TIER_COLUMNS = [
+    "Desde piezas",
+    "Hasta piezas",
+    "Meta mensual ($)",
+    "Modo tarifa",
+    "Tarifa manual ($/min)",
+]
 
 MONTHLY_COST_COLUMNS = [
     "Concepto",
@@ -100,16 +111,47 @@ DEFAULT_CONFIGURATION = {
             "Nota / Vigencia": "Pendiente de confirmar consumo y servicio",
         },
     ],
-    "monthly_goal_min": 35000.0,
-    "monthly_goal_desired": 47000.0,
+    "monthly_goal_min": 40000.0,
+    "monthly_goal_desired": 60000.0,
     "active_goal_scenario": "deseado",
-    "monthly_goal": 47000.0,
-    "idle_pct": 10.0,
-    "idle_pct_status": "Estimado",
+    "monthly_goal": 60000.0,
+    "idle_pct": 0.0,
+    "idle_pct_status": "Confirmado",
     "work_hours": 8.0,
     "work_days": 26,
     "operator_monthly_pay": 0.0,
     "separate_operator_resource": False,
+    "default_quote_mode": "rapida",
+    "time_rate_tiers": [
+        {
+            "Desde piezas": 1,
+            "Hasta piezas": 1,
+            "Meta mensual ($)": 60000.0,
+            "Modo tarifa": "manual",
+            "Tarifa manual ($/min)": 5.0,
+        },
+        {
+            "Desde piezas": 2,
+            "Hasta piezas": 11,
+            "Meta mensual ($)": 52000.0,
+            "Modo tarifa": "manual",
+            "Tarifa manual ($/min)": 4.5,
+        },
+        {
+            "Desde piezas": 12,
+            "Hasta piezas": 49,
+            "Meta mensual ($)": 47000.0,
+            "Modo tarifa": "manual",
+            "Tarifa manual ($/min)": 4.0,
+        },
+        {
+            "Desde piezas": 50,
+            "Hasta piezas": 1000000000,
+            "Meta mensual ($)": 40000.0,
+            "Modo tarifa": "manual",
+            "Tarifa manual ($/min)": 3.5,
+        },
+    ],
     "materials": [
         {
             "Material": "Hilo superior",
@@ -160,7 +202,6 @@ DEFAULT_CONFIGURATION = {
     ],
     "volume_quantities": [1, 2, 3, 4, 6, 10, 12, 24, 50, 100],
     "direct_cost_templates": [
-        {"Concepto": "Digitalización / Ponchado", "Importe sugerido ($)": 0.0},
         {"Concepto": "Empaque especial", "Importe sugerido ($)": 0.0},
         {"Concepto": "Envío", "Importe sugerido ($)": 0.0},
         {"Concepto": "Proceso externo", "Importe sugerido ($)": 0.0},
@@ -206,6 +247,25 @@ def _normalize_material_row(row):
     return normalized
 
 
+def _normalize_time_rate_tier_row(row):
+    mode = str(row.get("Modo tarifa") or "calculada").strip().casefold()
+    if mode not in TIME_RATE_MODES:
+        mode = "calculada"
+    desde_raw = row.get("Desde piezas", 1)
+    hasta_raw = row.get("Hasta piezas", 1)
+    goal_raw = row.get("Meta mensual ($)", 0.0)
+    manual_raw = row.get("Tarifa manual ($/min)", 0.0)
+    return {
+        "Desde piezas": max(1, int(round(float(desde_raw if desde_raw is not None else 1)))),
+        "Hasta piezas": max(1, int(round(float(hasta_raw if hasta_raw is not None else 1)))),
+        "Meta mensual ($)": max(0.0, float(goal_raw if goal_raw is not None else 0.0)),
+        "Modo tarifa": mode,
+        "Tarifa manual ($/min)": max(
+            0.0, float(manual_raw if manual_raw is not None else 0.0)
+        ),
+    }
+
+
 def with_default_configuration(configuration):
     resolved = copy.deepcopy(DEFAULT_CONFIGURATION)
     if not configuration:
@@ -243,6 +303,17 @@ def with_default_configuration(configuration):
     if not isinstance(configuration.get("margin_tiers"), list):
         resolved["margin_tiers"] = copy.deepcopy(
             DEFAULT_CONFIGURATION["margin_tiers"]
+        )
+
+    if isinstance(configuration.get("time_rate_tiers"), list):
+        resolved["time_rate_tiers"] = [
+            _normalize_time_rate_tier_row(row)
+            for row in configuration["time_rate_tiers"]
+            if isinstance(row, dict)
+        ]
+    else:
+        resolved["time_rate_tiers"] = copy.deepcopy(
+            DEFAULT_CONFIGURATION["time_rate_tiers"]
         )
 
     if not isinstance(configuration.get("direct_cost_templates"), list):
@@ -308,6 +379,7 @@ def with_default_configuration(configuration):
         "work_days",
         "operator_monthly_pay",
         "separate_operator_resource",
+        "default_quote_mode",
         "backing_margin_cm_per_side",
         "thread_waste_pct_default",
         "heads",
@@ -323,6 +395,11 @@ def with_default_configuration(configuration):
     ):
         if resolved.get(name) is None:
             resolved[name] = copy.deepcopy(DEFAULT_CONFIGURATION[name])
+
+    if resolved.get("default_quote_mode") not in QUOTE_MODES:
+        resolved["default_quote_mode"] = DEFAULT_CONFIGURATION[
+            "default_quote_mode"
+        ]
 
     resolved["apply_extra_margin_default"] = bool(
         resolved["apply_extra_margin_default"]
@@ -349,7 +426,7 @@ def with_default_configuration(configuration):
 
 
 def get_configuration():
-    with sqlite3.connect(quote_repository.DB_PATH) as connection:
+    with closing(sqlite3.connect(quote_repository.DB_PATH)) as connection, connection:
         row = connection.execute(
             "SELECT data_json FROM configuracion_app WHERE id = 1"
         ).fetchone()
@@ -357,7 +434,7 @@ def get_configuration():
 
 
 def get_design_categories(include_archived=False):
-    with sqlite3.connect(quote_repository.DB_PATH) as connection:
+    with closing(sqlite3.connect(quote_repository.DB_PATH)) as connection, connection:
         table_exists = connection.execute(
             """
             SELECT 1 FROM sqlite_master
@@ -389,7 +466,7 @@ def save_configuration(configuration):
         default=_json_value,
     )
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(quote_repository.DB_PATH) as connection:
+    with closing(sqlite3.connect(quote_repository.DB_PATH)) as connection, connection:
         connection.execute(
             """
             INSERT INTO configuracion_app (id, data_json, updated_at)

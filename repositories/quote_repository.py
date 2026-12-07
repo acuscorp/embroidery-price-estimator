@@ -2,6 +2,7 @@ import json
 import re
 import sqlite3
 import unicodedata
+from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
 
@@ -12,7 +13,7 @@ DB_PATH = Path(__file__).resolve().parents[1] / "cotizaciones.db"
 
 
 def init_database():
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.execute("""
             CREATE TABLE IF NOT EXISTS configuracion_app (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -277,7 +278,7 @@ def save_quote(
     snapshot, client_id=None,
 ):
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         folio = (folio or "").strip()
         if not folio:
@@ -395,20 +396,48 @@ def _assign_quote_design_numbers(connection, snapshot):
             output_item["codigo"] = code
 
 
+def _extract_quote_mode_metadata(raw_json):
+    try:
+        payload = json.loads(raw_json or "{}")
+    except (TypeError, ValueError):
+        payload = {}
+    mode = str(payload.get("modalidad_cotizacion") or "detallada").strip().casefold()
+    if mode not in ("rapida", "detallada"):
+        mode = "detallada"
+    default_cost_status = "pendiente" if mode == "rapida" else "completo"
+    cost_status = (
+        str(payload.get("estado_costo_real") or default_cost_status)
+        .strip()
+        .casefold()
+    )
+    if cost_status not in ("pendiente", "completo"):
+        cost_status = default_cost_status
+    return mode, cost_status
+
+
 def list_quotes():
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
-        return [dict(row) for row in connection.execute("""
+        rows = connection.execute("""
             SELECT id, folio, cliente, telefono, correo, estado,
                    fecha_cotizacion, fecha_entrega, precio_unitario, precio_total,
-                   client_id
+                   client_id, datos_json
             FROM cotizaciones
             ORDER BY updated_at DESC
-        """).fetchall()]
+        """).fetchall()
+    result = []
+    for row in rows:
+        record = dict(row)
+        raw_json = record.pop("datos_json", None)
+        mode, cost_status = _extract_quote_mode_metadata(raw_json)
+        record["modalidad_cotizacion"] = mode
+        record["estado_costo_real"] = cost_status
+        result.append(record)
+    return result
 
 
 def get_quote(quote_id):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute(
             "SELECT * FROM cotizaciones WHERE id = ?", (quote_id,)
@@ -417,16 +446,29 @@ def get_quote(quote_id):
 
 
 def quote_exists(folio):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         return connection.execute(
             "SELECT 1 FROM cotizaciones WHERE folio = ?", (folio,)
         ).fetchone() is not None
 
 
 def delete_quote(quote_id):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         cursor = connection.execute(
             "DELETE FROM cotizaciones WHERE id = ?", (quote_id,)
+        )
+        if cursor.rowcount == 0:
+            raise ValueError("La cotización que intentas eliminar ya no existe.")
+        connection.commit()
+
+
+def delete_quote_by_folio(folio):
+    clean_folio = (folio or "").strip()
+    if not clean_folio:
+        raise ValueError("La cotización aún no tiene un folio guardado.")
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
+        cursor = connection.execute(
+            "DELETE FROM cotizaciones WHERE folio = ?", (clean_folio,)
         )
         if cursor.rowcount == 0:
             raise ValueError("La cotización que intentas eliminar ya no existe.")

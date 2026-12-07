@@ -20,6 +20,10 @@ from services.quote_calculations import (
     sync_design_technical_materials,
     validate_margin_tiers,
     validate_quote,
+    calculate_quick_multi_design_quote,
+    evaluate_locked_quote_real_cost,
+    resolve_time_tier_rate,
+    validate_time_rate_tiers,
 )
 
 
@@ -411,6 +415,111 @@ class DesignPricingTests(unittest.TestCase):
             monthly_costs=confirmed_costs,
         )
         self.assertEqual(issues, [])
+
+    def test_quick_quote_applies_independent_tier_per_design_and_leaves_breakeven_pending(self):
+        financial = calculate_financials(
+            DEFAULT_CONFIGURATION["monthly_costs"],
+            47000.0,
+            idle_pct=0.0,
+            work_hours=8.0,
+            work_days=26,
+            operator_monthly_pay=0.0,
+            monthly_goal_min=35000.0,
+            monthly_goal_desired=47000.0,
+        )
+        # 26 * 8 * 60 = 12,480 min; las tarifas semilla manuales se conservan.
+        self.assertAlmostEqual(financial["productive_minutes"], 12480.0)
+        tiers = _table(DEFAULT_CONFIGURATION["time_rate_tiers"])
+        self.assertEqual(validate_time_rate_tiers(tiers), [])
+
+        r1 = resolve_time_tier_rate(tiers, 1, financial)
+        r5 = resolve_time_tier_rate(tiers, 5, financial)
+        r20 = resolve_time_tier_rate(tiers, 20, financial)
+        r60 = resolve_time_tier_rate(tiers, 60, financial)
+        self.assertEqual(
+            [r1["effective_rate"], r5["effective_rate"], r20["effective_rate"], r60["effective_rate"]],
+            [5.0, 4.5, 4.0, 3.5],
+        )
+
+        # Dos diseños distintos en una misma cotización: 5 pzas + 45 pzas = 50 total,
+        # pero cada diseño debe usar SU propio tramo (2-11 y 12-49, NO 50+).
+        designs = [
+            {
+                "id": "pecho",
+                "nombre": "Logo pecho",
+                "cantidad": 5,
+                "wilcom_horas": 0,
+                "wilcom_minutos": 6,
+                "wilcom_segundos": 0,
+            },
+            {
+                "id": "espalda",
+                "nombre": "Espalda",
+                "cantidad": 45,
+                "wilcom_horas": 0,
+                "wilcom_minutos": 10,
+                "wilcom_segundos": 0,
+            },
+        ]
+        items, mat_total = calculate_quick_multi_design_quote(
+            designs, 0.0, financial, tiers
+        )
+        self.assertEqual(mat_total, 0.0)
+        self.assertEqual(items[0]["tramo_tiempo_aplicado"], "2–11")
+        self.assertEqual(items[1]["tramo_tiempo_aplicado"], "12–49")
+        self.assertAlmostEqual(
+            items[0]["price_unit"], 6.0 * 4.5, places=4
+        )
+        self.assertAlmostEqual(
+            items[1]["price_unit"], 10.0 * 4.0, places=4
+        )
+        self.assertIsNone(items[0]["breakeven_total"])
+        self.assertIsNone(items[1]["breakeven_total"])
+
+    def test_validate_time_rate_tiers_detects_gaps_overlaps_and_invalid_manual_rate(self):
+        gap_tiers = [
+            {"Desde piezas": 1, "Hasta piezas": 5, "Meta mensual ($)": 60000.0, "Modo tarifa": "calculada", "Tarifa manual ($/min)": 0.0},
+            {"Desde piezas": 8, "Hasta piezas": 50, "Meta mensual ($)": 45000.0, "Modo tarifa": "calculada", "Tarifa manual ($/min)": 0.0},
+        ]
+        self.assertTrue(
+            any("hueco" in msg for msg in validate_time_rate_tiers(gap_tiers))
+        )
+
+        overlap_tiers = [
+            {"Desde piezas": 1, "Hasta piezas": 10, "Meta mensual ($)": 60000.0, "Modo tarifa": "calculada", "Tarifa manual ($/min)": 0.0},
+            {"Desde piezas": 10, "Hasta piezas": 50, "Meta mensual ($)": 45000.0, "Modo tarifa": "calculada", "Tarifa manual ($/min)": 0.0},
+        ]
+        self.assertTrue(
+            any("traslapados" in msg for msg in validate_time_rate_tiers(overlap_tiers))
+        )
+
+        bad_manual = [
+            {"Desde piezas": 1, "Hasta piezas": 50, "Meta mensual ($)": 60000.0, "Modo tarifa": "manual", "Tarifa manual ($/min)": 0.0},
+        ]
+        self.assertTrue(
+            any("manual" in msg for msg in validate_time_rate_tiers(bad_manual))
+        )
+
+    def test_evaluate_locked_quote_real_cost_detects_profit_and_underpricing_alerts(self):
+        locked = {"subtotal_sin_iva": 100.0, "precio_total": 116.0}
+        profitable_items = [
+            {"cantidad": 2, "breakeven_total": 25.0, "min_base_total": 80.0, "materiales_total": 3.0}
+        ]
+        res_ok = evaluate_locked_quote_real_cost(locked, profitable_items)
+        self.assertAlmostEqual(res_ok["utilidad_real_total"], 75.0)
+        self.assertFalse(res_ok["debajo_equilibrio"])
+        self.assertFalse(res_ok["debajo_meta_minima"])
+        self.assertEqual(res_ok["alertas_rentabilidad"], [])
+
+        loss_items = [
+            {"cantidad": 2, "breakeven_total": 130.0, "min_base_total": 180.0, "materiales_total": 40.0}
+        ]
+        res_loss = evaluate_locked_quote_real_cost(locked, loss_items)
+        self.assertTrue(res_loss["debajo_equilibrio"])
+        self.assertAlmostEqual(res_loss["utilidad_real_total"], -30.0)
+        self.assertTrue(
+            any("ALERTA DE RENTABILIDAD" in a for a in res_loss["alertas_rentabilidad"])
+        )
 
 
 if __name__ == "__main__":

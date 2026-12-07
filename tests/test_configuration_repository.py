@@ -85,9 +85,9 @@ class ConfigurationRepositoryTests(unittest.TestCase):
     def test_defaults_seed_initial_workshop_values_and_pending_maintenance(self):
         configuration = configuration_repository.with_default_configuration(None)
 
-        self.assertEqual(configuration["monthly_goal_min"], 35000.0)
-        self.assertEqual(configuration["monthly_goal_desired"], 47000.0)
-        self.assertEqual(configuration["monthly_goal"], 47000.0)
+        self.assertEqual(configuration["monthly_goal_min"], 40000.0)
+        self.assertEqual(configuration["monthly_goal_desired"], 60000.0)
+        self.assertEqual(configuration["monthly_goal"], 60000.0)
         self.assertEqual(configuration["operator_monthly_pay"], 0.0)
         self.assertFalse(configuration["separate_operator_resource"])
         self.assertNotIn("extras", configuration)
@@ -176,6 +176,47 @@ class ConfigurationRepositoryTests(unittest.TestCase):
         )
         saved = json.loads(quote_repository.get_quote(q_id)["datos_json"])
         self.assertEqual(saved["design_items"][0]["codigo"], f"3000-{sub_id:04d}-0002")
+
+    def test_default_idle_pct_is_zero_and_time_rate_tiers_persist_cleanly(self):
+        defaults = configuration_repository.with_default_configuration(None)
+        self.assertEqual(defaults["idle_pct"], 0.0)
+        self.assertEqual(defaults["work_days"], 26)
+        self.assertEqual(defaults["default_quote_mode"], "rapida")
+        self.assertEqual(len(defaults["time_rate_tiers"]), 4)
+        self.assertEqual(
+            [row["Meta mensual ($)"] for row in defaults["time_rate_tiers"]],
+            [60000.0, 52000.0, 47000.0, 40000.0],
+        )
+        self.assertEqual(
+            [row["Modo tarifa"] for row in defaults["time_rate_tiers"]],
+            ["manual"] * 4,
+        )
+        self.assertEqual(
+            [row["Tarifa manual ($/min)"] for row in defaults["time_rate_tiers"]],
+            [5.0, 4.5, 4.0, 3.5],
+        )
+
+        custom_cfg = copy.deepcopy(defaults) if "copy" in globals() else dict(defaults)
+        custom_cfg["default_quote_mode"] = "detallada"
+        custom_cfg["time_rate_tiers"] = [
+            {
+                "Desde piezas": 1,
+                "Hasta piezas": 1000000000,
+                "Meta mensual ($)": 50000.0,
+                "Modo tarifa": "manual",
+                "Tarifa manual ($/min)": 4.75,
+            }
+        ]
+        configuration_repository.save_configuration(custom_cfg)
+        loaded = configuration_repository.with_default_configuration(
+            configuration_repository.get_configuration()
+        )
+        self.assertEqual(loaded["default_quote_mode"], "detallada")
+        self.assertEqual(len(loaded["time_rate_tiers"]), 1)
+        self.assertEqual(loaded["time_rate_tiers"][0]["Modo tarifa"], "manual")
+        self.assertEqual(
+            loaded["time_rate_tiers"][0]["Tarifa manual ($/min)"], 4.75
+        )
 
 
 if __name__ == "__main__":

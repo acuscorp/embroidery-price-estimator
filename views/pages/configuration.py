@@ -31,7 +31,7 @@ def render_catalogs_and_tax_config():
         edited_templates = st.data_editor(
             st.session_state.cfg_direct_cost_templates,
             num_rows="dynamic",
-            use_container_width=True,
+            width="stretch",
             column_config={
                 "Concepto": st.column_config.TextColumn("Concepto", required=True),
                 "Importe sugerido ($)": st.column_config.NumberColumn(
@@ -82,7 +82,7 @@ def render_configuration_page():
     st.divider()
     render_catalogs_and_tax_config()
     st.divider()
-    if st.button("Guardar configuración en base de datos", type="primary", use_container_width=True):
+    if st.button("Guardar configuración en base de datos", type="primary", width="stretch"):
         try:
             persist_configuration_state()
         except (TypeError, ValueError, sqlite3.Error) as error:

@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from datetime import datetime
 import unicodedata
 
@@ -7,7 +8,7 @@ from repositories.quote_repository import DB_PATH
 
 def create_client(client):
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         cursor = connection.execute(
             """
             INSERT INTO clientes
@@ -33,7 +34,7 @@ def create_client(client):
 
 def update_client(client_id, client):
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         cursor = connection.execute(
             """
             UPDATE clientes
@@ -67,7 +68,7 @@ def list_clients(include_archived=False):
     if not include_archived:
         query += " WHERE activo = 1"
     query += " ORDER BY nombres COLLATE NOCASE, apellidos COLLATE NOCASE"
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         return [dict(row) for row in connection.execute(query).fetchall()]
 
@@ -96,7 +97,7 @@ def _normalize_search_text(value):
 
 
 def get_client(client_id):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.row_factory = sqlite3.Row
         row = connection.execute(
             "SELECT * FROM clientes WHERE id = ?", (client_id,)
@@ -106,7 +107,7 @@ def get_client(client_id):
 
 def set_client_active(client_id, active):
     now = datetime.now().isoformat(timespec="seconds")
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         cursor = connection.execute(
             "UPDATE clientes SET activo=?, updated_at=? WHERE id=?",
             (int(active), now, client_id),
@@ -117,7 +118,7 @@ def set_client_active(client_id, active):
 
 
 def client_quote_count(client_id):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         return connection.execute(
             "SELECT COUNT(*) FROM cotizaciones WHERE client_id = ?",
             (client_id,),
@@ -125,7 +126,7 @@ def client_quote_count(client_id):
 
 
 def delete_client(client_id):
-    with sqlite3.connect(DB_PATH) as connection:
+    with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         quote_count = connection.execute(
             "SELECT COUNT(*) FROM cotizaciones WHERE client_id = ?",
             (client_id,),
