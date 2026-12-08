@@ -96,7 +96,10 @@ def init_database():
                     f"ALTER TABLE disenos ADD COLUMN {column} {declaration}"
                 )
         _seed_design_categories(connection)
-        _migrate_design_identifiers(connection)
+        _ensure_general_category(connection)
+        legacy_category_ids = _migrate_category_codes_to_database_ids(connection)
+        _migrate_design_identifiers(connection, legacy_category_ids)
+        _ensure_general_subcategory(connection)
         connection.execute("""
             CREATE TABLE IF NOT EXISTS diseno_imagenes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -131,6 +134,7 @@ def init_database():
         }
         if "client_id" not in quote_columns:
             connection.execute("ALTER TABLE cotizaciones ADD COLUMN client_id INTEGER")
+        _migrate_saved_quote_category_ids(connection, legacy_category_ids)
         connection.commit()
 
 
@@ -176,6 +180,139 @@ def _seed_design_categories(connection):
             )
 
 
+def _ensure_general_category(connection):
+    """Keep a selectable General category in both new and existing catalogs."""
+    normalized = _normalize_subcategory_name("General")
+    existing = connection.execute(
+        "SELECT codigo, activo FROM diseno_categorias WHERE nombre_normalizado = ?",
+        (normalized,),
+    ).fetchone()
+    now = datetime.now().isoformat(timespec="seconds")
+    if existing:
+        if not existing[1]:
+            connection.execute(
+                "UPDATE diseno_categorias SET activo = 1, updated_at = ? WHERE codigo = ?",
+                (now, existing[0]),
+            )
+        return
+
+    cursor = connection.execute(
+        """INSERT INTO diseno_categorias
+           (codigo, nombre, nombre_normalizado, activo, created_at, updated_at)
+           VALUES ('__pending__', 'General', ?, 1, ?, ?)""",
+        (normalized, now, now),
+    )
+    connection.execute(
+        "UPDATE diseno_categorias SET codigo = ? WHERE id = ?",
+        (str(cursor.lastrowid), cursor.lastrowid),
+    )
+
+
+def _migrate_category_codes_to_database_ids(connection):
+    """Replace generated category codes with each row's SQLite primary key."""
+    rows = connection.execute(
+        "SELECT id, codigo FROM diseno_categorias ORDER BY id"
+    ).fetchall()
+    code_to_id = {str(code): str(row_id) for row_id, code in rows}
+    category_names = {
+        str(name).casefold(): str(row_id)
+        for row_id, name in connection.execute(
+            "SELECT id, nombre FROM diseno_categorias"
+        ).fetchall()
+    }
+    for legacy_code, current_code in LEGACY_DESIGN_CATEGORIES.items():
+        if current_code in code_to_id:
+            code_to_id[legacy_code] = code_to_id[current_code]
+        else:
+            current_name = DESIGN_CATEGORIES.get(current_code, "").casefold()
+            if current_name in category_names:
+                code_to_id[legacy_code] = category_names[current_name]
+
+    # Move design references before changing the legacy code values.
+    for table, column in (
+        ("disenos", "category_id"),
+        ("disenos", "categoria_codigo"),
+        ("diseno_consecutivos", "category_id"),
+    ):
+        for old_code, database_id in code_to_id.items():
+            connection.execute(
+                f"UPDATE {table} SET {column} = ? WHERE {column} = ?",
+                (database_id, old_code),
+            )
+
+    # Temporary values avoid unique-code conflicts while values are normalized.
+    for row_id, _ in rows:
+        connection.execute(
+            "UPDATE diseno_categorias SET codigo = ? WHERE id = ?",
+            (f"__migrating_{row_id}__", row_id),
+        )
+    for row_id, _ in rows:
+        connection.execute(
+            "UPDATE diseno_categorias SET codigo = ? WHERE id = ?",
+            (str(row_id), row_id),
+        )
+    return code_to_id
+
+
+def _migrate_saved_quote_category_ids(connection, category_aliases):
+    """Keep editable quote snapshots aligned with category primary keys."""
+    rows = connection.execute(
+        "SELECT id, datos_json FROM cotizaciones"
+    ).fetchall()
+    for quote_id, serialized in rows:
+        try:
+            snapshot = json.loads(serialized or "{}")
+        except (TypeError, json.JSONDecodeError):
+            continue
+        changed = False
+        for collection_name in ("design_items", "disenos"):
+            items = snapshot.get(collection_name)
+            if not isinstance(items, list):
+                continue
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                old_id = str(
+                    item.get("category_id") or item.get("categoria_codigo") or ""
+                )
+                new_id = category_aliases.get(old_id)
+                if not new_id or new_id == old_id:
+                    continue
+                item["category_id"] = new_id
+                item["categoria_codigo"] = new_id
+                old_prefix = f"{old_id}-"
+                if str(item.get("codigo", "")).startswith(old_prefix):
+                    item["codigo"] = f"{new_id}-{item['codigo'][len(old_prefix):]}"
+                changed = True
+        if changed:
+            connection.execute(
+                "UPDATE cotizaciones SET datos_json = ? WHERE id = ?",
+                (json.dumps(snapshot, ensure_ascii=False), quote_id),
+            )
+
+
+def _ensure_general_subcategory(connection):
+    normalized = _normalize_subcategory_name("General")
+    existing = connection.execute(
+        "SELECT id, activo FROM diseno_subcategorias WHERE nombre_normalizado = ?",
+        (normalized,),
+    ).fetchone()
+    now = datetime.now().isoformat(timespec="seconds")
+    if existing:
+        if not existing[1]:
+            connection.execute(
+                "UPDATE diseno_subcategorias SET activo = 1, updated_at = ? WHERE id = ?",
+                (now, existing[0]),
+            )
+        return
+    connection.execute(
+        """INSERT INTO diseno_subcategorias
+           (nombre, nombre_normalizado, activo, created_at, updated_at)
+           VALUES ('General', ?, 1, ?, ?)""",
+        (normalized, now, now),
+    )
+
+
 def _available_design_categories(connection):
     rows = connection.execute(
         "SELECT codigo, nombre FROM diseno_categorias"
@@ -183,7 +320,8 @@ def _available_design_categories(connection):
     return {str(code): str(name) for code, name in rows}
 
 
-def _migrate_design_identifiers(connection):
+def _migrate_design_identifiers(connection, legacy_category_ids=None):
+    legacy_category_ids = legacy_category_ids or {}
     valid_categories = _available_design_categories(connection)
     rows = connection.execute("""
         SELECT id, categoria_codigo, category_id, subcategory_id,
@@ -195,7 +333,10 @@ def _migrate_design_identifiers(connection):
     for (design_id, legacy_category, category_id, subcategory_id,
          number, configuration_json, name) in rows:
         if category_id is None:
-            category_id = LEGACY_DESIGN_CATEGORIES.get(legacy_category)
+            category_id = legacy_category_ids.get(str(legacy_category))
+            if category_id is None:
+                category_id = LEGACY_DESIGN_CATEGORIES.get(legacy_category)
+                category_id = legacy_category_ids.get(str(category_id), category_id)
             if category_id is None and legacy_category in valid_categories:
                 category_id = legacy_category
             if category_id is None:

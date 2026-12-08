@@ -37,7 +37,7 @@ class DesignImageTests(unittest.TestCase):
         quote_repository.init_database()
         subcategory_id = design_repository.create_subcategory("Palomas")
         self.design_id = design_repository.create_design(
-            "0000",
+            "1",
             subcategory_id,
             "Palomas",
             {"ancho_cm": 8.0, "alto_cm": 6.0},

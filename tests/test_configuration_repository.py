@@ -137,25 +137,23 @@ class ConfigurationRepositoryTests(unittest.TestCase):
         self.assertEqual(configuration["monthly_goal_desired"], 17500.0)
 
     def test_custom_design_categories_stored_in_sqlite_work_without_code_changes(self):
-        cfg = configuration_repository.with_default_configuration(None)
-        cfg["design_categories"]["3000"] = "Uniformes Empresariales"
-        configuration_repository.save_configuration(cfg)
+        category_id = design_repository.create_category("Uniformes Empresariales")
 
         sub_id = design_repository.create_subcategory("Camisa Polo")
         design_id = design_repository.create_design(
-            "3000", sub_id, "Logo Empresa", {"ancho_cm": 9.0, "alto_cm": 5.0}
+            category_id, sub_id, "Logo Empresa", {"ancho_cm": 9.0, "alto_cm": 5.0}
         )
         design = design_repository.get_design(design_id)
-        self.assertEqual(design["codigo"], f"3000-{sub_id:04d}-0001")
+        self.assertEqual(design["codigo"], f"{category_id}-{sub_id:04d}-0001")
 
         quote_item = {
             "id": "line-1",
             "catalog_id": None,
-            "category_id": "3000",
-            "categoria_codigo": "3000",
+            "category_id": category_id,
+            "categoria_codigo": category_id,
             "subcategory_id": sub_id,
             "design_number": None,
-            "codigo": f"3000-{sub_id:04d}-pendiente",
+            "codigo": f"{category_id}-{sub_id:04d}-pendiente",
             "nombre": "Logo Gorra",
             "ancho_cm": 6.0,
             "alto_cm": 4.0,
@@ -175,7 +173,7 @@ class ConfigurationRepositoryTests(unittest.TestCase):
             },
         )
         saved = json.loads(quote_repository.get_quote(q_id)["datos_json"])
-        self.assertEqual(saved["design_items"][0]["codigo"], f"3000-{sub_id:04d}-0002")
+        self.assertEqual(saved["design_items"][0]["codigo"], f"{category_id}-{sub_id:04d}-0002")
 
     def test_default_idle_pct_is_zero_and_time_rate_tiers_persist_cleanly(self):
         defaults = configuration_repository.with_default_configuration(None)

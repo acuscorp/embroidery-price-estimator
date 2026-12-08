@@ -40,12 +40,12 @@ def _design_label(design):
 
 def _subcategory_label(subcategory):
     status = "" if subcategory["activo"] else " (Archivada)"
-    return f"{subcategory['id']:04d} — {subcategory['nombre']}{status}"
+    return f"{subcategory['nombre']}{status}"
 
 
 def _category_label(category):
     status = "" if category["activo"] else " (Archivada)"
-    return f"{category['codigo']} — {category['nombre']}{status}"
+    return f"{category['nombre']}{status}"
 
 
 def render_designs_page():
@@ -57,8 +57,8 @@ def render_designs_page():
     )
     with st.expander("Administrar categorías"):
         st.caption(
-            "Los códigos se asignan automáticamente y no cambian al editar "
-            "el nombre. Las categorías con diseños relacionados se archivan."
+            "La categoría General es permanente. Las categorías con diseños "
+            "relacionados se archivan para conservar sus referencias."
         )
         with st.form("create_category_form"):
             new_category_name = st.text_input(
@@ -85,6 +85,9 @@ def render_designs_page():
             selected_category = next(
                 item for item in categories if item["codigo"] == category_id
             )
+            is_general_category = selected_category["nombre"].casefold() == "general"
+            if is_general_category:
+                st.caption("General siempre está disponible y no se puede editar ni eliminar.")
             with st.form(f"edit_category_{category_id}"):
                 updated_name = st.text_input(
                     "Nombre",
@@ -96,7 +99,7 @@ def render_designs_page():
                     key=f"confirm_category_update_{category_id}",
                 )
                 if st.form_submit_button(
-                    "Guardar categoría", disabled=not confirm_update
+                    "Guardar categoría", disabled=not confirm_update or is_general_category
                 ):
                     try:
                         update_category(category_id, updated_name)
@@ -117,7 +120,7 @@ def render_designs_page():
                 "Reactivar categoría"
                 if not selected_category["activo"]
                 else "Archivar categoría",
-                disabled=not confirm_category_status,
+                disabled=not confirm_category_status or is_general_category,
                 key=f"toggle_category_{category_id}",
             ):
                 try:
@@ -137,7 +140,7 @@ def render_designs_page():
             )
             if category_actions[1].button(
                 "Eliminar categoría",
-                disabled=not confirm_category_delete,
+                disabled=not confirm_category_delete or is_general_category,
                 key=f"delete_category_{category_id}",
             ):
                 try:
@@ -149,7 +152,7 @@ def render_designs_page():
 
     with st.expander("Administrar subcategorías"):
         st.caption(
-            "Cada subcategoría recibe un identificador único que no se reutiliza."
+            "La subcategoría General es permanente y siempre se puede seleccionar."
         )
         with st.form("create_subcategory_form"):
             new_subcategory_name = st.text_input(
@@ -176,6 +179,9 @@ def render_designs_page():
             selected_subcategory = next(
                 item for item in subcategories if item["id"] == subcategory_id
             )
+            is_general_subcategory = selected_subcategory["nombre"].casefold() == "general"
+            if is_general_subcategory:
+                st.caption("General siempre está disponible y no se puede editar ni eliminar.")
             with st.form(f"edit_subcategory_{subcategory_id}"):
                 updated_name = st.text_input(
                     "Nombre", value=selected_subcategory["nombre"],
@@ -186,7 +192,7 @@ def render_designs_page():
                     key=f"confirm_subcategory_update_{subcategory_id}",
                 )
                 if st.form_submit_button(
-                    "Guardar subcategoría", disabled=not confirm_update
+                    "Guardar subcategoría", disabled=not confirm_update or is_general_subcategory
                 ):
                     try:
                         update_subcategory(subcategory_id, updated_name)
@@ -207,7 +213,7 @@ def render_designs_page():
                 "Reactivar subcategoría"
                 if not selected_subcategory["activo"]
                 else "Archivar subcategoría",
-                disabled=not confirm_subcategory_status,
+                disabled=not confirm_subcategory_status or is_general_subcategory,
                 key=f"toggle_subcategory_{subcategory_id}",
             ):
                 set_subcategory_active(
@@ -223,7 +229,7 @@ def render_designs_page():
             )
             if subcategory_actions[1].button(
                 "Eliminar subcategoría",
-                disabled=not confirm_subcategory_delete,
+                disabled=not confirm_subcategory_delete or is_general_subcategory,
                 key=f"delete_subcategory_{subcategory_id}",
             ):
                 try:
@@ -274,9 +280,7 @@ def render_designs_page():
                 category = st.selectbox(
                     "Categoría",
                     options=list(active_categories),
-                    format_func=lambda value: (
-                        f"{value} — {active_categories.get(value, value)}"
-                    ),
+                    format_func=lambda value: active_categories.get(value, value),
                     key="new_catalog_design_category",
                 )
             with cols[1]:
@@ -330,7 +334,7 @@ def render_designs_page():
                     step=0.1, key="new_catalog_design_extra",
                 )
             st.caption(
-                "El código se asigna automáticamente: categoryId-subcategoryId-designId."
+                "El código del diseño se asigna automáticamente."
             )
             if st.form_submit_button("Guardar diseño"):
                 configuration = {
@@ -382,9 +386,7 @@ def render_designs_page():
                 "Categoría",
                 options=list(edit_categories),
                 index=list(edit_categories).index(selected["categoria_codigo"]),
-                format_func=lambda value: (
-                    f"{value} — {edit_categories.get(value, value)}"
-                ),
+                format_func=lambda value: edit_categories.get(value, value),
                 key=f"edit_design_category_{selected_id}",
             )
         with cols[1]:

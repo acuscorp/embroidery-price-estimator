@@ -19,11 +19,11 @@ def render_catalogs_and_tax_config():
     with col_cat:
         st.subheader("Categorías de diseños")
         st.caption(
-            "Administra categorías —crear, editar, archivar o eliminar— desde "
-            "Catálogo de diseños. Los códigos se asignan automáticamente."
+            "Administra categorías desde Catálogo de diseños. General siempre "
+            "está disponible."
         )
-        for code, name in get_design_categories().items():
-            st.markdown(f"- **{code}** — {name}")
+        for name in get_design_categories().values():
+            st.markdown(f"- {name}")
 
     with col_ext:
         st.subheader("Plantilla de otros costos directos")

@@ -89,15 +89,18 @@ class QuoteFlowEndToEndTests(unittest.TestCase):
 
     def test_history_handles_date_bounds_pdf_and_deletion_without_crash(self):
         # Crear dos cotizaciones en fechas distintas directamente en repositorio
-        sub_id = design_repository.create_subcategory("General")
+        sub_id = next(
+            item["id"] for item in design_repository.list_subcategories()
+            if item["nombre"] == "General"
+        )
         base_item = {
             "id": "d1",
             "catalog_id": None,
-            "category_id": "0000",
-            "categoria_codigo": "0000",
+            "category_id": "1",
+            "categoria_codigo": "1",
             "subcategory_id": sub_id,
             "design_number": 1,
-            "codigo": f"0000-{sub_id:04d}-0001",
+            "codigo": f"1-{sub_id:04d}-0001",
             "nombre": "Logo pecho",
             "ancho_cm": 8.0,
             "alto_cm": 5.0,

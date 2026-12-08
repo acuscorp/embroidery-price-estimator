@@ -58,9 +58,48 @@ class DesignCatalogTests(unittest.TestCase):
         self.assertNotEqual(first_id, second_id)
         self.assertGreater(replacement_id, second_id)
 
+    def test_general_category_and_subcategory_are_always_available(self):
+        categories = get_design_categories()
+        subcategories = design_repository.list_subcategories()
+        self.assertIn("General", categories.values())
+        self.assertIn("General", [item["nombre"] for item in subcategories])
+        general_category_id = next(
+            code for code, name in categories.items() if name == "General"
+        )
+        general_subcategory_id = next(
+            item["id"] for item in subcategories if item["nombre"] == "General"
+        )
+        with self.assertRaisesRegex(ValueError, "permanente"):
+            design_repository.update_category(general_category_id, "Otro")
+        with self.assertRaisesRegex(ValueError, "permanente"):
+            design_repository.set_category_active(general_category_id, False)
+        with self.assertRaisesRegex(ValueError, "permanente"):
+            design_repository.delete_category(general_category_id)
+        with self.assertRaisesRegex(ValueError, "permanente"):
+            design_repository.update_subcategory(general_subcategory_id, "Otro")
+        with self.assertRaisesRegex(ValueError, "permanente"):
+            design_repository.set_subcategory_active(general_subcategory_id, False)
+        with self.assertRaisesRegex(ValueError, "permanente"):
+            design_repository.delete_subcategory(general_subcategory_id)
+
+        with sqlite3.connect(quote_repository.DB_PATH) as connection:
+            connection.execute(
+                "UPDATE diseno_categorias SET activo = 0 WHERE codigo = ?",
+                (general_category_id,),
+            )
+            connection.execute(
+                "UPDATE diseno_subcategorias SET activo = 0 WHERE id = ?",
+                (general_subcategory_id,),
+            )
+        quote_repository.init_database()
+        self.assertIn("General", get_design_categories().values())
+        self.assertIn(
+            "General", [item["nombre"] for item in design_repository.list_subcategories()]
+        )
+
     def test_categories_support_crud_archiving_and_non_reused_codes(self):
         category_id = design_repository.create_category("Uniformes")
-        self.assertEqual(category_id, "3000")
+        self.assertEqual(category_id, "5")
 
         design_repository.update_category(category_id, "Uniformes escolares")
         self.assertEqual(
@@ -93,7 +132,7 @@ class DesignCatalogTests(unittest.TestCase):
         delete_catalog_design(design_id)
         design_repository.delete_category(category_id)
         next_category_id = design_repository.create_category("Siguiente")
-        self.assertEqual(next_category_id, "4000")
+        self.assertEqual(next_category_id, "6")
 
     def test_quote_only_design_uses_a_new_category(self):
         category_id = design_repository.create_category("Uniformes")
@@ -136,48 +175,48 @@ class DesignCatalogTests(unittest.TestCase):
 
     def test_design_codes_increment_and_preserve_dimensions(self):
         subcategory_id = design_repository.create_subcategory("Palomas")
-        first_id = self.make_design("0000", subcategory_id, "Palomas 1")
-        second_id = self.make_design("0000", subcategory_id, "Palomas 2")
+        first_id = self.make_design("1", subcategory_id, "Palomas 1")
+        second_id = self.make_design("1", subcategory_id, "Palomas 2")
         first, second = design_repository.list_designs()
 
         self.assertEqual(first["id"], first_id)
         self.assertEqual(second["id"], second_id)
-        self.assertEqual(first["codigo"], "0000-0001-0001")
-        self.assertEqual(second["codigo"], "0000-0001-0002")
+        self.assertEqual(first["codigo"], "1-0002-0001")
+        self.assertEqual(second["codigo"], "1-0002-0002")
         self.assertEqual(first["configuracion"]["ancho_cm"], 8.5)
         self.assertEqual(first["configuracion"]["alto_cm"], 6.0)
 
     def test_deleted_design_number_is_not_reused_and_update_gets_new_group_code(self):
         first_subcategory = design_repository.create_subcategory("Cruz")
         second_subcategory = design_repository.create_subcategory("Anillos")
-        first_id = self.make_design("0000", first_subcategory, "Diseño 1")
-        second_id = self.make_design("0000", first_subcategory, "Diseño 2")
+        first_id = self.make_design("1", first_subcategory, "Diseño 1")
+        second_id = self.make_design("1", first_subcategory, "Diseño 2")
 
         design_repository.update_design(
             first_id,
-            "1000",
+            "2",
             second_subcategory,
             "Diseño movido",
             {"ancho_cm": 4.0, "alto_cm": 3.0},
         )
         moved = design_repository.get_design(first_id)
-        self.assertEqual(moved["codigo"], "1000-0002-0001")
+        self.assertEqual(moved["codigo"], "2-0003-0001")
 
         delete_catalog_design(second_id)
-        next_id = self.make_design("0000", first_subcategory, "Diseño 3")
+        next_id = self.make_design("1", first_subcategory, "Diseño 3")
         next_design = design_repository.get_design(next_id)
-        self.assertEqual(next_design["codigo"], "0000-0001-0003")
+        self.assertEqual(next_design["codigo"], "1-0002-0003")
 
     def test_quote_only_design_gets_a_consecutive_without_entering_catalog(self):
         subcategory_id = design_repository.create_subcategory("Angel")
         item = {
             "id": "quote-design-1",
             "catalog_id": None,
-            "category_id": "2000",
-            "categoria_codigo": "2000",
+            "category_id": "3",
+            "categoria_codigo": "3",
             "subcategory_id": subcategory_id,
             "design_number": None,
-            "codigo": f"2000-{subcategory_id:04d}-pendiente",
+            "codigo": f"3-{subcategory_id:04d}-pendiente",
             "nombre": "Angel pequeño",
             "ancho_cm": 5.0,
             "alto_cm": 7.0,
@@ -203,7 +242,7 @@ class DesignCatalogTests(unittest.TestCase):
 
         self.assertEqual(
             saved["design_items"][0]["codigo"],
-            f"2000-{subcategory_id:04d}-0001",
+            f"3-{subcategory_id:04d}-0001",
         )
         self.assertEqual(saved["design_items"][0]["design_number"], 1)
         self.assertEqual(design_repository.list_designs(), [])
@@ -236,7 +275,7 @@ class DesignCatalogTests(unittest.TestCase):
         second_migration = design_repository.get_design(1)
 
         self.assertEqual(first_migration["nombre"], "Palomas")
-        self.assertEqual(first_migration["codigo"], "0000-0001-0001")
+        self.assertEqual(first_migration["codigo"], "1-0002-0001")
         self.assertEqual(
             first_migration["configuracion"]["ancho_cm"], 0.0
         )

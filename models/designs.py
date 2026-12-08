@@ -6,6 +6,7 @@ DESIGN_CATEGORIES: Dict[str, str] = {
     "0000": "Boda",
     "1000": "Bautizo",
     "2000": "XV",
+    "3000": "General",
 }
 
 LEGACY_DESIGN_CATEGORIES: Dict[str, str] = {

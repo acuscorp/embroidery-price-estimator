@@ -28,7 +28,7 @@ def subcategory_code(subcategory_id):
 
 
 def design_code(category_id, subcategory_id, design_number):
-    if category_id not in get_design_categories(include_archived=True):
+    if str(category_id) not in get_design_categories(include_archived=True):
         raise ValueError("La categoría del diseño no es válida.")
     if subcategory_id < 1 or design_number < 1:
         raise ValueError("Los identificadores deben ser mayores que cero.")
@@ -86,31 +86,22 @@ def create_category(name):
                 )
             raise ValueError("Ya existe una categoría con ese nombre.")
 
-        sequence = connection.execute(
-            """
-            SELECT seq FROM sqlite_sequence
-            WHERE name = 'diseno_categorias'
-            """
-        ).fetchone()
-        next_id = (sequence[0] if sequence else 0) + 1
-        code_number = max(0, next_id - 1) * 1000
-        while connection.execute(
-            "SELECT 1 FROM diseno_categorias WHERE codigo = ?",
-            (f"{code_number:04d}",),
-        ).fetchone():
-            code_number += 1000
-
-        connection.execute(
+        cursor = connection.execute(
             """
             INSERT INTO diseno_categorias
                 (codigo, nombre, nombre_normalizado, activo,
                  created_at, updated_at)
-            VALUES (?, ?, ?, 1, ?, ?)
+            VALUES ('__pending__', ?, ?, 1, ?, ?)
             """,
-            (f"{code_number:04d}", name, normalized, now, now),
+            (name, normalized, now, now),
+        )
+        database_id = cursor.lastrowid
+        connection.execute(
+            "UPDATE diseno_categorias SET codigo = ? WHERE id = ?",
+            (str(database_id), database_id),
         )
         connection.commit()
-        return f"{code_number:04d}"
+        return str(database_id)
 
 
 def update_category(category_id, name):
@@ -121,15 +112,17 @@ def update_category(category_id, name):
     now = datetime.now().isoformat(timespec="seconds")
     with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         existing = connection.execute(
-            "SELECT 1 FROM diseno_categorias WHERE codigo = ?",
+            "SELECT nombre_normalizado FROM diseno_categorias WHERE id = ?",
             (category_id,),
         ).fetchone()
         if not existing:
             raise ValueError("La categoría que intentas actualizar no existe.")
+        if existing[0] == "general":
+            raise ValueError("La categoría General es permanente y no se puede renombrar.")
         duplicate = connection.execute(
             """
             SELECT 1 FROM diseno_categorias
-            WHERE nombre_normalizado = ? AND codigo != ?
+            WHERE nombre_normalizado = ? AND id != ?
             """,
             (normalized, category_id),
         ).fetchone()
@@ -139,7 +132,7 @@ def update_category(category_id, name):
             """
             UPDATE diseno_categorias
             SET nombre = ?, nombre_normalizado = ?, updated_at = ?
-            WHERE codigo = ?
+            WHERE id = ?
             """,
             (name, normalized, now, category_id),
         )
@@ -153,18 +146,20 @@ def set_category_active(category_id, active):
                 "SELECT COUNT(*) FROM diseno_categorias WHERE activo = 1"
             ).fetchone()[0]
             category = connection.execute(
-                "SELECT activo FROM diseno_categorias WHERE codigo = ?",
+                "SELECT activo, nombre_normalizado FROM diseno_categorias WHERE id = ?",
                 (category_id,),
             ).fetchone()
             if not category:
                 raise ValueError("La categoría que intentas cambiar no existe.")
+            if category[1] == "general":
+                raise ValueError("La categoría General es permanente y no se puede archivar.")
             if category[0] and active_count <= 1:
                 raise ValueError("Debe quedar al menos una categoría activa.")
         cursor = connection.execute(
             """
             UPDATE diseno_categorias
             SET activo = ?, updated_at = ?
-            WHERE codigo = ?
+            WHERE id = ?
             """,
             (int(active), datetime.now().isoformat(timespec="seconds"), category_id),
         )
@@ -176,11 +171,13 @@ def set_category_active(category_id, active):
 def delete_category(category_id):
     with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         category = connection.execute(
-            "SELECT activo FROM diseno_categorias WHERE codigo = ?",
+            "SELECT activo, nombre_normalizado FROM diseno_categorias WHERE id = ?",
             (category_id,),
         ).fetchone()
         if not category:
             raise ValueError("La categoría que intentas eliminar no existe.")
+        if category[1] == "general":
+            raise ValueError("La categoría General es permanente y no se puede eliminar.")
         active_count = connection.execute(
             "SELECT COUNT(*) FROM diseno_categorias WHERE activo = 1"
         ).fetchone()[0]
@@ -199,7 +196,7 @@ def delete_category(category_id):
                 "conservar sus identificadores."
             )
         cursor = connection.execute(
-            "DELETE FROM diseno_categorias WHERE codigo = ?",
+            "DELETE FROM diseno_categorias WHERE id = ?",
             (category_id,),
         )
         if cursor.rowcount == 0:
@@ -274,6 +271,14 @@ def update_subcategory(subcategory_id, name):
         raise ValueError("El nombre de la subcategoría no puede estar vacío.")
     now = datetime.now().isoformat(timespec="seconds")
     with closing(sqlite3.connect(DB_PATH)) as connection, connection:
+        existing = connection.execute(
+            "SELECT nombre_normalizado FROM diseno_subcategorias WHERE id = ?",
+            (subcategory_id,),
+        ).fetchone()
+        if not existing:
+            raise ValueError("La subcategoría que intentas actualizar no existe.")
+        if existing[0] == "general":
+            raise ValueError("La subcategoría General es permanente y no se puede renombrar.")
         cursor = connection.execute(
             """
             UPDATE diseno_subcategorias
@@ -290,6 +295,14 @@ def update_subcategory(subcategory_id, name):
 def set_subcategory_active(subcategory_id, active):
     now = datetime.now().isoformat(timespec="seconds")
     with closing(sqlite3.connect(DB_PATH)) as connection, connection:
+        existing = connection.execute(
+            "SELECT nombre_normalizado FROM diseno_subcategorias WHERE id = ?",
+            (subcategory_id,),
+        ).fetchone()
+        if not existing:
+            raise ValueError("La subcategoría que intentas cambiar no existe.")
+        if not active and existing[0] == "general":
+            raise ValueError("La subcategoría General es permanente y no se puede archivar.")
         cursor = connection.execute(
             """
             UPDATE diseno_subcategorias
@@ -305,6 +318,14 @@ def set_subcategory_active(subcategory_id, active):
 
 def delete_subcategory(subcategory_id):
     with closing(sqlite3.connect(DB_PATH)) as connection, connection:
+        existing = connection.execute(
+            "SELECT nombre_normalizado FROM diseno_subcategorias WHERE id = ?",
+            (subcategory_id,),
+        ).fetchone()
+        if not existing:
+            raise ValueError("La subcategoría que intentas eliminar no existe.")
+        if existing[0] == "general":
+            raise ValueError("La subcategoría General es permanente y no se puede eliminar.")
         design_count = connection.execute(
             "SELECT COUNT(*) FROM disenos WHERE subcategory_id = ?",
             (subcategory_id,),
@@ -459,11 +480,11 @@ def _validate_design_fields(
     if not name:
         raise ValueError("El nombre del diseño no puede estar vacío.")
     all_categories = get_design_categories(include_archived=True)
-    if category_id not in all_categories:
+    if str(category_id) not in all_categories:
         raise ValueError("La categoría del diseño no es válida.")
     if (
         not allow_archived_category
-        and category_id not in get_design_categories()
+        and str(category_id) not in get_design_categories()
     ):
         raise ValueError("La categoría del diseño está archivada.")
     subcategory = connection.execute(

@@ -439,9 +439,7 @@ def render_designs(
                     category_code = st.selectbox(
                         "Categoría",
                         options=list(categories),
-                        format_func=lambda value: (
-                            f"{value} — {categories.get(value, value)}"
-                        ),
+                        format_func=lambda value: categories.get(value, value),
                         key=prefix + "category",
                     )
                 with cols[1]:
@@ -455,7 +453,7 @@ def render_designs(
                             "Seleccionar subcategoría"
                             if value is None
                             else next(
-                                f"{sub['id']:04d} — {sub['nombre']}"
+                                sub["nombre"]
                                 for sub in subcategories
                                 if sub["id"] == value
                             )

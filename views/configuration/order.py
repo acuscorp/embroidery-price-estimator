@@ -1,17 +1,16 @@
 from datetime import datetime
-import sqlite3
 
 import streamlit as st
 
 from repositories.client_repository import (
     client_display_name,
-    create_client,
     get_client,
     list_clients,
 )
 from views.configuration.state import ensure_configuration_state
 
-MANUAL_CLIENT_OPTION = "manual"
+CLIENT_EXISTING_MODE = "Cliente existente"
+CLIENT_NEW_MODE = "Cliente nuevo"
 
 CLIENT_STATE_DEFAULTS = {
     "quote_cliente_nombres": "",
@@ -97,13 +96,6 @@ def _compose_manual_display_name(nombres, apellidos, empresa):
 
 def _on_client_selected():
     selected_id = st.session_state["quote_client_selector"]
-    if selected_id == MANUAL_CLIENT_OPTION:
-        st.session_state["quote_client_id"] = None
-        for key, default in CLIENT_STATE_DEFAULTS.items():
-            st.session_state[key] = default
-        st.session_state["quote_cliente"] = ""
-        return
-
     selected_client = get_client(selected_id)
     if selected_client is None:
         raise ValueError("La ficha seleccionada ya no está disponible.")
@@ -111,39 +103,31 @@ def _on_client_selected():
     _populate_client_fields_from_record(selected_client)
 
 
-def _register_client_from_quote():
-    nombres = st.session_state.get("quote_cliente_nombres", "").strip()
-    apellidos = st.session_state.get("quote_cliente_apellidos", "").strip()
-    empresa = st.session_state.get("quote_cliente_empresa", "").strip()
-    if not nombres and not empresa:
-        st.session_state["quote_client_error"] = (
-            "Captura al menos el nombre del cliente o el nombre de la empresa."
-        )
+def _on_client_capture_mode_changed():
+    mode = st.session_state.get("quote_client_capture_mode")
+    if mode == CLIENT_NEW_MODE:
+        st.session_state["quote_client_id"] = None
+        st.session_state["quote_client_selector"] = None
+        for key, default in CLIENT_STATE_DEFAULTS.items():
+            st.session_state[key] = default
+        st.session_state["quote_cliente"] = ""
         return
-    payload = {
-        "nombres": nombres,
-        "apellidos": apellidos,
-        "empresa": empresa,
-        "telefono": st.session_state.get("quote_telefono", "").strip(),
-        "correo": st.session_state.get("quote_correo", "").strip(),
-        "direccion": st.session_state.get(
-            "quote_cliente_direccion", ""
-        ).strip(),
-        "notas": st.session_state.get("quote_cliente_notas", "").strip(),
-    }
-    try:
-        new_id = create_client(payload)
-    except sqlite3.Error as error:
-        st.session_state["quote_client_error"] = (
-            f"No se pudo registrar el cliente: {error}"
+
+    clients = list_clients()
+    if clients:
+        selected_client = next(
+            (
+                client for client in clients
+                if client["id"] == st.session_state.get("quote_client_id")
+            ),
+            clients[0],
         )
+        st.session_state["quote_client_id"] = selected_client["id"]
+        st.session_state["quote_client_selector"] = selected_client["id"]
+        _populate_client_fields_from_record(selected_client)
     else:
-        st.session_state["quote_client_id"] = new_id
-        st.session_state["quote_client_selector"] = new_id
-        st.session_state.pop("quote_client_error", None)
-        st.session_state["quote_client_success"] = (
-            "Cliente registrado en el catálogo y vinculado a esta cotización."
-        )
+        st.session_state["quote_client_id"] = None
+        st.session_state["quote_client_selector"] = None
 
 
 def render_order_config(
@@ -153,11 +137,6 @@ def render_order_config(
     default_vat_rate=16.0,
 ):
     st.header("Cliente, entrega y condiciones del pedido")
-    if "quote_client_error" in st.session_state:
-        st.error(st.session_state.pop("quote_client_error"))
-    if "quote_client_success" in st.session_state:
-        st.success(st.session_state.pop("quote_client_success"))
-
     # Migración suave si había texto previo en quote_cliente sin nombres/apellidos
     legacy_full = str(st.session_state.get("quote_cliente", "") or "").strip()
     for key, default in CLIENT_STATE_DEFAULTS.items():
@@ -186,15 +165,13 @@ def render_order_config(
     ):
         clients.append(selected_client)
 
-    client_options = [MANUAL_CLIENT_OPTION] + [
-        client["id"] for client in clients
-    ]
-    selected_option = (
-        current_client_id
-        if current_client_id in client_options
-        else MANUAL_CLIENT_OPTION
+    default_mode = (
+        CLIENT_EXISTING_MODE if selected_client else CLIENT_NEW_MODE
     )
-    st.session_state["quote_client_selector"] = selected_option
+    if selected_client:
+        st.session_state["quote_client_capture_mode"] = CLIENT_EXISTING_MODE
+    else:
+        st.session_state.setdefault("quote_client_capture_mode", default_mode)
     if selected_client:
         _populate_client_fields_from_record(selected_client)
 
@@ -219,108 +196,113 @@ def render_order_config(
             key="quote_estado",
         )
 
-    client_id = st.selectbox(
-        "Ficha de cliente",
-        options=client_options,
-        format_func=lambda option: (
-            "Nuevo cliente / Captura manual"
-            if option == MANUAL_CLIENT_OPTION
-            else next(
-                _client_option_label(client)
-                for client in clients
-                if client["id"] == option
+    capture_mode = st.radio(
+        "Opciones de captura",
+        options=[CLIENT_EXISTING_MODE, CLIENT_NEW_MODE],
+        horizontal=True,
+        key="quote_client_capture_mode",
+        on_change=_on_client_capture_mode_changed,
+    )
+    client_id = None
+    selected_client = None
+    if capture_mode == CLIENT_EXISTING_MODE:
+        if clients:
+            client_ids = [client["id"] for client in clients]
+            current_option = st.session_state.get("quote_client_selector")
+            if current_option not in client_ids:
+                current_option = (
+                    current_client_id if current_client_id in client_ids
+                    else client_ids[0]
+                )
+                st.session_state["quote_client_selector"] = current_option
+            client_id = st.selectbox(
+                "Buscar cliente",
+                options=client_ids,
+                format_func=lambda option: next(
+                    _client_option_label(client)
+                    for client in clients if client["id"] == option
+                ),
+                key="quote_client_selector",
+                on_change=_on_client_selected,
+                help="Escribe un nombre, empresa o teléfono para encontrar la ficha.",
             )
-        ),
-        key="quote_client_selector",
-        on_change=_on_client_selected,
-        help="Selecciona un cliente registrado escribiendo para buscar, o deja 'Nuevo cliente / Captura manual' para llenar todos sus datos aquí mismo.",
-    )
-    selected_client = (
-        next((client for client in clients if client["id"] == client_id), None)
-        if client_id != MANUAL_CLIENT_OPTION
-        else None
-    )
-    is_locked = selected_client is not None
+            selected_client = next(
+                (client for client in clients if client["id"] == client_id), None
+            )
+        else:
+            st.info("Todavía no hay clientes registrados en el catálogo.")
+    else:
+        st.caption(
+            "La ficha se guardará automáticamente en el catálogo al guardar la cotización."
+        )
+    is_locked = selected_client is not None or capture_mode == CLIENT_EXISTING_MODE
 
-    name_cols = st.columns(3)
-    with name_cols[0]:
-        nombres = st.text_input(
-            "Nombre(s)",
-            key="quote_cliente_nombres",
-            disabled=is_locked,
-            placeholder="Ej. Eulalia",
-        )
-    with name_cols[1]:
-        apellidos = st.text_input(
-            "Apellidos",
-            key="quote_cliente_apellidos",
-            disabled=is_locked,
-            placeholder="Ej. González",
-        )
-    with name_cols[2]:
-        empresa = st.text_input(
-            "Empresa / Negocio (opcional)",
-            key="quote_cliente_empresa",
-            disabled=is_locked,
-            placeholder="Nombre comercial o institución",
-        )
+    if selected_client is not None or capture_mode == CLIENT_NEW_MODE:
+        name_cols = st.columns(3)
+        with name_cols[0]:
+            nombres = st.text_input(
+                "Nombre(s)",
+                key="quote_cliente_nombres",
+                disabled=is_locked,
+                placeholder="Ej. Eulalia",
+            )
+        with name_cols[1]:
+            apellidos = st.text_input(
+                "Apellidos",
+                key="quote_cliente_apellidos",
+                disabled=is_locked,
+                placeholder="Ej. González",
+            )
+        with name_cols[2]:
+            empresa = st.text_input(
+                "Empresa / Negocio (opcional)",
+                key="quote_cliente_empresa",
+                disabled=is_locked,
+                placeholder="Nombre comercial o institución",
+            )
 
-    contact_cols = st.columns(2)
-    with contact_cols[0]:
-        phone = st.text_input(
-            "Teléfono / WhatsApp",
-            key="quote_telefono",
-            disabled=is_locked,
-            placeholder="Ej. 351 000 0000",
-        )
-    with contact_cols[1]:
-        email = st.text_input(
-            "Correo electrónico",
-            key="quote_correo",
-            disabled=is_locked,
-            placeholder="cliente@correo.com",
-        )
+        contact_cols = st.columns(2)
+        with contact_cols[0]:
+            phone = st.text_input(
+                "Teléfono / WhatsApp",
+                key="quote_telefono",
+                disabled=is_locked,
+                placeholder="Ej. 351 000 0000",
+            )
+        with contact_cols[1]:
+            email = st.text_input(
+                "Correo electrónico",
+                key="quote_correo",
+                disabled=is_locked,
+                placeholder="cliente@correo.com",
+            )
 
-    extra_client_cols = st.columns(2)
-    with extra_client_cols[0]:
-        direccion = st.text_area(
-            "Dirección de entrega (opcional)",
-            key="quote_cliente_direccion",
-            disabled=is_locked,
-            height=68,
-            placeholder="Calle, número, colonia, ciudad o punto de entrega",
-        )
-    with extra_client_cols[1]:
-        notas_cliente = st.text_area(
-            "Notas del cliente (opcional)",
-            key="quote_cliente_notas",
-            disabled=is_locked,
-            height=68,
-            placeholder="Referencias, preferencias o detalles del cliente",
-        )
+        extra_client_cols = st.columns(2)
+        with extra_client_cols[0]:
+            direccion = st.text_area(
+                "Dirección de entrega (opcional)",
+                key="quote_cliente_direccion",
+                disabled=is_locked,
+                height=68,
+                placeholder="Calle, número, colonia, ciudad o punto de entrega",
+            )
+        with extra_client_cols[1]:
+            notas_cliente = st.text_area(
+                "Notas del cliente (opcional)",
+                key="quote_cliente_notas",
+                disabled=is_locked,
+                height=68,
+                placeholder="Referencias, preferencias o detalles del cliente",
+            )
+    else:
+        nombres = apellidos = empresa = phone = email = direccion = notas_cliente = ""
 
-    st.session_state.setdefault("quote_auto_register_client", True)
-    auto_register_client = False
-    if is_locked:
+    auto_register_client = capture_mode == CLIENT_NEW_MODE
+    if selected_client:
         st.caption(
             "Datos tomados de la ficha registrada. Para editar la ficha permanente, "
             "usa la sección 'Clientes' del menú lateral."
         )
-    else:
-        reg_cols = st.columns([3, 2])
-        with reg_cols[0]:
-            auto_register_client = st.checkbox(
-                "Registrar este nuevo cliente en el catálogo al guardar la cotización",
-                key="quote_auto_register_client",
-            )
-        with reg_cols[1]:
-            st.button(
-                "Guardar ficha de cliente ahora",
-                on_click=_register_client_from_quote,
-                disabled=not (nombres.strip() or empresa.strip()),
-                width="stretch",
-                key="register_client_inline_btn",
-            )
 
     display_name = (
         client_display_name(selected_client)
