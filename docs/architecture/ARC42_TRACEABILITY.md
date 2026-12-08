@@ -214,16 +214,18 @@ independiente. Ventas es un departamento/actor que utiliza varias herramientas, 
 una entidad de software. Una spec nueva tampoco debe duplicar requisitos existentes:
 debe referenciar y delimitar cualquier comportamiento ya normado en Cotizador o Pedidos.
 
-## 6. Próximos pasos de extracción
+## 6. Próximos pasos de extracción y validación
 
-1. Mantener esta matriz como índice de trazabilidad y actualizarla conforme se completen clases.
-2. Crear los doce documentos arc42 como artefactos separados, usando la estructura oficial de cada apartado.
-3. Extraer primero el contenido disponible de CL01.01.01 a los apartados 1 y 3, conservando sus límites y estados.
-4. Adaptar los resultados de CL01.02.01 y CL01.02.02 a los apartados 3, 5 y 6 sin convertir el modelo conceptual en arquitectura técnica.
-5. Registrar en 10 las preocupaciones de calidad existentes, dejando explícito que aún faltan escenarios y objetivos verificables.
-6. Mantener pendientes e incertidumbres en 11 y no rellenarlos con supuestos.
-7. Incorporar resultados de CL01.03.01 a 4 y 9 una vez que se hayan consolidado; continuar con las clases posteriores para completar las vistas y decisiones que requieren más contexto.
-8. Después de cada extracción, revisar la trazabilidad entre el documento arc42, la clase curricular y el documento de aplicación.
+Los doce archivos arc42 ya existen; el trabajo pendiente consiste en completar, contrastar y validar su contenido conforme se resuelvan las evidencias curriculares. Los documentos de M02 están preparados como borradores de aplicación, pero todavía no contienen evidencia de aprendizaje resuelta ni decisiones aprobadas.
+
+1. Actualizar esta matriz y el índice de clases cuando se valide evidencia de una clase; conservar separados el estado de aprendizaje y el estado del documento.
+2. Revisar los apartados 1 y 3 contra las clases M01 completadas y mantener explícita la separación entre sistema actual y sistema objetivo.
+3. Consolidar en 3, 5 y 6 los resultados de CL01.02.01 y CL01.02.02, conservando los límites entre modelo conceptual y arquitectura técnica.
+4. Usar CL02.03.01 como insumo para el apartado 10 solo después de completar y revisar sus escenarios de calidad; no inferir umbrales ni objetivos de servicio.
+5. Incorporar al apartado 11 los riesgos de CL02.04.01 después de revisar su evidencia, manteniéndolos como candidatos mientras no se validen.
+6. Llevar al apartado 9 alternativas y trade-offs de CL02.05.01 y CL02.05.02 únicamente después de resolver sus evidencias; no tratar el ADR candidato como decisión aprobada.
+7. Mantener las incertidumbres sin resolver visibles en los apartados correspondientes y evitar completarlas mediante supuestos.
+8. Después de cada actualización, comprobar la trazabilidad entre clase curricular, evidencia de aplicación y apartado arc42.
 
 ## 7. Referencias
 
