@@ -37,5 +37,5 @@ Para el sistema integral objetivo —donde participarán usuarios internos de Ve
 ## Trazabilidad de fuentes
 
 - [ARC42_TRACEABILITY.md](../ARC42_TRACEABILITY.md) (§2 fila 7)
-- [CL01.01.01_CONCEPTO_Y_PROPOSITO.md](../diagnostico/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) (§3)
-- [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](../diagnostico/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md) (§4.3)
+- [CL01.01.01_CONCEPTO_Y_PROPOSITO.md](../diagnostico/M01/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) (§3)
+- [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](../diagnostico/M01/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md) (§4.3)
