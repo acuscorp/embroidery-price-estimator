@@ -21,11 +21,11 @@ CL01.04.01 revisión 3 (`DRAFT_FOR_REVIEW`) quedó archivada en el repositorio d
 
 | Clase | Plan curricular local | Documento de aplicación | Estado del aprendizaje |
 |---|---|---|---|
-| CL02.01.01 — Necesidades y requisitos | `DRAFT_FOR_REVIEW` | [Aplicación](../../diagnostico/CL02.01.01_NECESIDADES_Y_REQUISITOS.md) — borrador | Pendiente de revisar evidencia |
-| CL02.02.01 — Drivers arquitectónicos | `DRAFT_FOR_REVIEW` | [Aplicación](../../diagnostico/CL02.02.01_DRIVERS_ARQUITECTONICOS.md) — borrador | Pendiente de evidencia |
-| CL02.03.01 — Escenarios de calidad | Sin plan fuente local | [Aplicación](../../diagnostico/CL02.03.01_ESCENARIOS_DE_CALIDAD.md) — borrador | Pendiente de evidencia |
-| CL02.04.01 — Riesgo arquitectónico | Sin plan fuente local | [Aplicación](../../diagnostico/CL02.04.01_RIESGO_ARQUITECTONICO.md) — borrador | Pendiente de evidencia |
-| CL02.05.01 — Generar alternativas arquitectónicas viables | Sin plan fuente local | [Aplicación](../../diagnostico/CL02.05.01_ALTERNATIVAS_ARQUITECTONICAS.md) — borrador | Pendiente de evidencia |
-| CL02.05.02 — Comparar consecuencias y registrar una decisión | Sin plan fuente local | [Aplicación](../../diagnostico/CL02.05.02_COMPARACION_Y_REGISTRO_DECISION.md) — borrador | Pendiente de evidencia |
+| CL02.01.01 — Necesidades y requisitos | `DRAFT_FOR_REVIEW` | [Aplicación](../../diagnostico/M02/CL02.01.01_NECESIDADES_Y_REQUISITOS.md) — borrador | Pendiente de revisar evidencia |
+| CL02.02.01 — Drivers arquitectónicos | `DRAFT_FOR_REVIEW` | [Aplicación](../../diagnostico/M02/CL02.02.01_DRIVERS_ARQUITECTONICOS.md) — borrador | Pendiente de evidencia |
+| CL02.03.01 — Escenarios de calidad | Sin plan fuente local | [Aplicación](../../diagnostico/M02/CL02.03.01_ESCENARIOS_DE_CALIDAD.md) — borrador | Pendiente de evidencia |
+| CL02.04.01 — Riesgo arquitectónico | Sin plan fuente local | [Aplicación](../../diagnostico/M02/CL02.04.01_RIESGO_ARQUITECTONICO.md) — borrador | Pendiente de evidencia |
+| CL02.05.01 — Generar alternativas arquitectónicas viables | Sin plan fuente local | [Aplicación](../../diagnostico/M02/CL02.05.01_ALTERNATIVAS_ARQUITECTONICAS.md) — borrador | Pendiente de evidencia |
+| CL02.05.02 — Comparar consecuencias y registrar una decisión | Sin plan fuente local | [Aplicación](../../diagnostico/M02/CL02.05.02_COMPARACION_Y_REGISTRO_DECISION.md) — borrador | Pendiente de evidencia |
 
 Los cuatro últimos temas aparecen en la ruta, pero aún no cuentan con un plan curricular fuente copiado. Sus documentos actuales son guías de aplicación preparadas para el proyecto, no evidencia de que el estudiante haya completado esas clases. Ningún ADR ni alternativa de M02 queda aprobado por la existencia de esos borradores.
