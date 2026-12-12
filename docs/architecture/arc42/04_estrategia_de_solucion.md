@@ -32,8 +32,8 @@ Cuando se aborde el diseño de la solución en `M02`, cada elección estratégic
 
 ## Trazabilidad de fuentes
 
-- [CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md](../diagnostico/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md) (§7.2)
-- [CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md](../diagnostico/CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md) (§2, §4, §7)
-- [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](../diagnostico/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md) (§4)
-- [CL01.05.01_DECISIONES_ARQUITECTONICAS.md](../diagnostico/CL01.05.01_DECISIONES_ARQUITECTONICAS.md) (§3, §4)
+- [CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md](../diagnostico/M01/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md) (§7.2)
+- [CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md](../diagnostico/M01/CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md) (§2, §4, §7)
+- [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](../diagnostico/M01/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md) (§4)
+- [CL01.05.01_DECISIONES_ARQUITECTONICAS.md](../diagnostico/M01/CL01.05.01_DECISIONES_ARQUITECTONICAS.md) (§3, §4)
 - [specs/cotizador/spec.md](../../../specs/cotizador/spec.md), [specs/pedidos/spec.md](../../../specs/pedidos/spec.md), [specs/001-finanzas-ventas/spec.md](../../../specs/001-finanzas-ventas/spec.md)
