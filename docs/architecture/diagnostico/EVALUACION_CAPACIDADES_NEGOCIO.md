@@ -18,7 +18,7 @@
 
 ## 1. Almacén (Gestión de Inventario)
 
-**Base documentada en el proyecto:** [CL01.02.01 §6.1.14](CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L783-L855) y [CL01.02.02 §4.10](CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md#L215-L246) (entradas físicas, salidas, disponibilidad, reservas vs. asignaciones, devoluciones con revisión física previa y flujo reactivo de falta de material entre Producción, Almacén y Compras).
+**Base documentada en el proyecto:** [CL01.02.01 §6.1.14](../curriculum/Classes/M01/Aplicacion/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L783-L855) y [CL01.02.02 §4.10](../curriculum/Classes/M01/Aplicacion/CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md#L215-L246) (entradas físicas, salidas, disponibilidad, reservas vs. asignaciones, devoluciones con revisión física previa y flujo reactivo de falta de material entre Producción, Almacén y Compras).
 
 **Fuentes externas consultadas:** SAP Help Portal (*MM-IM Physical Inventory, Reservations & Goods Movements*), Oracle Help Center (*Fusion Cloud Inventory — Min-Max Planning, Cycle Counting, Subinventories, Lot Control*), Microsoft Learn (*Dynamics 365 SCM — Counting Journals, Inventory Reservations, Replenishment*), Odoo Documentation (*Inventory — Reordering Rules, Locations, Physical Inventory, Lots/Serials*).
 
@@ -36,7 +36,7 @@
 
 ## 2. Finanzas y apoyo de Ventas
 
-**Base documentada en el proyecto:** [specs/001-finanzas-ventas/spec.md](../../../specs/001-finanzas-ventas/spec.md) y [CL01.02.02 §4.8](CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md) (registro de pagos individuales por pedido, devoluciones como movimiento separado, cálculo de saldo por pedido, rechazo de pagos nuevos en pedidos `Cancelado`, consulta de pedidos `Listo para entregar` y registro de entregas parciales/completas).
+**Base documentada en el proyecto:** [specs/001-finanzas-ventas/spec.md](../../../specs/001-finanzas-ventas/spec.md) y [CL01.02.02 §4.8](../curriculum/Classes/M01/Aplicacion/CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md) (registro de pagos individuales por pedido, devoluciones como movimiento separado, cálculo de saldo por pedido, rechazo de pagos nuevos en pedidos `Cancelado`, consulta de pedidos `Listo para entregar` y registro de entregas parciales/completas).
 
 **Fuentes externas consultadas:** SAP Help Portal (*S/4HANA Accounts Receivable FI-AR — Payment Clearing, Credit & Dunning*), Odoo Documentation (*Accounting & Invoicing — Customer Payments, Down Payments, Credit Limits, Follow-up Reports*).
 
@@ -52,7 +52,7 @@
 
 ## 3. Diseño y Ponchado de bordados
 
-**Base documentada en el proyecto:** [CL01.02.01 §6.1.6](CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L448-L476) y [CL01.02.02 §4.2](CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md) (catálogo de diseños con parámetros técnicos para cotizar, conservación de diseño base y variantes derivadas, resguardo de archivos de ponchado y solicitud de digitalización desde Ventas con aviso al quedar disponible).
+**Base documentada en el proyecto:** [CL01.02.01 §6.1.6](../curriculum/Classes/M01/Aplicacion/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L448-L476) y [CL01.02.02 §4.2](../curriculum/Classes/M01/Aplicacion/CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md) (catálogo de diseños con parámetros técnicos para cotizar, conservación de diseño base y variantes derivadas, resguardo de archivos de ponchado y solicitud de digitalización desde Ventas con aviso al quedar disponible).
 
 **Fuentes externas consultadas:** Odoo Documentation (*PLM — Engineering Change Orders, Worksheets, Document Control, Shop Floor Feedback*), Microsoft Learn (*Dynamics 365 SCM — Engineering Change Management, Readiness Checks, Product Versions & Approvals*).
 
@@ -68,7 +68,7 @@
 
 ## 4. Producción y Maquinaria (Taller)
 
-**Base documentada en el proyecto:** [CL01.02.01 §6.1.10](CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L575-L635) y [specs/pedidos/spec.md](../../../specs/pedidos/spec.md) (revisión de viabilidad operativa del archivo, asignación manual de operadores y máquinas a cada pedido por un encargado, registro de inicio/pausas >30 min/fin por pedido completo y estados operativos vigentes).
+**Base documentada en el proyecto:** [CL01.02.01 §6.1.10](../curriculum/Classes/M01/Aplicacion/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L575-L635) y [specs/pedidos/spec.md](../../../specs/pedidos/spec.md) (revisión de viabilidad operativa del archivo, asignación manual de operadores y máquinas a cada pedido por un encargado, registro de inicio/pausas >30 min/fin por pedido completo y estados operativos vigentes).
 
 **Fuentes externas consultadas:** Odoo Documentation (*Manufacturing & Maintenance — Work Centers, Visual Scheduling, Scrap Orders, Variance Analysis, Preventive Maintenance*), SAP Help Portal (*S/4HANA PP-SFC & PM — Capacity Planning, Scrap & Rework, Plant Maintenance Integration*).
 
@@ -84,7 +84,7 @@
 
 ## 5. Compras y Proveedores
 
-**Base documentada en el proyecto:** [CL01.02.01 §6.1.15 y §6.1.16](CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L857-L933) y [specs/cotizador/spec.md](../../../specs/cotizador/spec.md) (registro de adquisiciones, seguimiento de cantidades recibidas y pendientes a partir de confirmación física de Almacén, cierre parcial con registro de responsable, directorio de contacto de proveedores y costos de materiales en `configuracion_app`).
+**Base documentada en el proyecto:** [CL01.02.01 §6.1.15 y §6.1.16](../curriculum/Classes/M01/Aplicacion/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L857-L933) y [specs/cotizador/spec.md](../../../specs/cotizador/spec.md) (registro de adquisiciones, seguimiento de cantidades recibidas y pendientes a partir de confirmación física de Almacén, cierre parcial con registro de responsable, directorio de contacto de proveedores y costos de materiales en `configuracion_app`).
 
 **Fuentes externas consultadas:** Odoo Documentation (*Purchase — Vendor Pricelists, Landed Costs, 3-Way Matching, Purchase Agreements*), SAP Help Portal (*S/4HANA MM-PUR — Purchase Requisitions, Info Records / Price History, Logistics Invoice Verification*), Oracle Cloud (*Payables Matching & Landed Cost*), Microsoft Learn (*Dynamics 365 Trade Agreements & Landed Cost*).
 
@@ -100,7 +100,7 @@
 
 ## 6. Clientes/CRM (Seguimiento Comercial y Recompra)
 
-**Base documentada en el proyecto:** [CL01.02.01 §6.1.9](CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L543-L573), [CL01.02.02 §4.9](CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md), [specs/pedidos/spec.md](../../../specs/pedidos/spec.md) y [views/pages/clients.py](../../../views/pages/clients.py) (datos básicos de identificación y contacto; el historial comercial se consulta transversalmente sin mezclar la propiedad en Clientes; copia/reemplazo de cotizaciones y seguimiento por vencimiento).
+**Base documentada en el proyecto:** [CL01.02.01 §6.1.9](../curriculum/Classes/M01/Aplicacion/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md#L543-L573), [CL01.02.02 §4.9](../curriculum/Classes/M01/Aplicacion/CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md), [specs/pedidos/spec.md](../../../specs/pedidos/spec.md) y [views/pages/clients.py](../../../views/pages/clients.py) (datos básicos de identificación y contacto; el historial comercial se consulta transversalmente sin mezclar la propiedad en Clientes; copia/reemplazo de cotizaciones y seguimiento por vencimiento).
 
 **Fuentes externas consultadas:** Odoo Documentation (*CRM & Sales — Customer 360 View, Quotation Follow-ups, Duplicate / Repeat Orders, Multi-contact*), SAP Help Portal (*Sales & Business Partner Master Data*), Microsoft Learn (*Dynamics 365 Customer Summary & Open Quotes*).
 

@@ -72,7 +72,7 @@
 ### Base documentada
 
 - [specs/pedidos/spec.md](../../../specs/pedidos/spec.md) define roles `Administrador` y `Operador`, autorización efectiva y auditoría de cambios sensibles.
-- [CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md](CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md) identifica usuarios, roles, permisos e historial/reportes como capacidades transversales.
+- [CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md](../curriculum/Classes/M01/Aplicacion/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md) identifica usuarios, roles, permisos e historial/reportes como capacidades transversales.
 - [PLAN_TRABAJO_ARQUITECTURA.md](../PLAN_TRABAJO_ARQUITECTURA.md) contempla reportes y uso futuro de datos históricos mediante análisis estadístico e inteligencia artificial.
 
 ### Comparación externa resumida
