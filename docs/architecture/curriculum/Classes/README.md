@@ -5,7 +5,7 @@ Este índice mantiene separados tres estados: el del plan curricular fuente, el 
 ## M01 — Pensamiento arquitectónico y fundamentos
 
 | Clase | Plan curricular local | Aplicación al proyecto | Estado del aprendizaje |
-|---|---|---|
+|---|---|---|---|
 | CL01.01.01 — Concepto y propósito de la arquitectura | [Plan](M01/CL01.01.01%20-%20Concepto%20y%20prop%C3%B3sito%20de%20la%20arquitectura.md) — `FINAL` | [Aplicación](M01/Aplicacion/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) | **Completada** |
 | CL01.02.01 — Distinguir elementos, responsabilidades y relaciones | [Plan](M01/CL01.02.01%20-%20Distinguir%20elementos,%20responsabilidades%20y%20relaciones.md) — `FINAL` | [Aplicación](M01/Aplicacion/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md) | **Completada** |
 | CL01.02.02 — Conectar estructura, runtime y vistas introductorias | [Plan](M01/CL01.02.02%20-%20Conectar%20estructura,%20runtime%20y%20vistas%20introductorias.md) — `DRAFT_FOR_REVIEW` | [Aplicación](M01/Aplicacion/CL01.02.02_ESTRUCTURA_RUNTIME_Y_VISTAS.md) | **Completada** |
