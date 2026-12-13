@@ -41,9 +41,14 @@ Conservar el formato acordado en el documento base y generar automáticamente el
 
 ### Requisitos funcionales propuestos
 - **RF-COT-02.4:** El sistema deberá permitir registrar los datos técnicos y comerciales requeridos para identificar cada trabajo y calcular su costo.
-- **RF-COT-02.5:** El sistema deberá permitir distinguir los datos capturados manualmente de los obtenidos o importados desde herramientas externas, cuando aplique.
+- **RF-COT-02.5:** El sistema deberá permitir distinguir los datos capturados manualmente de los proporcionados por el área de diseño. La procedencia deberá reflejar si la información fue capturada provisionalmente en cotizaciones o devuelta por diseño; no se presupone una importación desde herramientas externas.
 - **RF-COT-02.6:** El sistema deberá indicar qué datos requeridos faltan para efectuar un cálculo, en lugar de presentar un resultado como definitivo.
 - **RF-COT-02.7:** El sistema deberá mantener asociados los datos utilizados en el cálculo con la partida de cotización correspondiente.
+
+### Requisitos funcionales acordados durante la revisión
+- **RF-COT-02.8:** Mientras no exista una integración con el área de diseño, el sistema deberá permitir capturar manualmente los datos técnicos necesarios. Estos datos tendrán carácter provisional hasta que diseño proporcione la información correspondiente.
+- **RF-COT-02.9:** El sistema deberá permitir registrar la información técnica y el tiempo estimado de elaboración que proporcione el área de diseño para cada trabajo.
+- **RF-COT-02.10:** El sistema deberá mantener relacionada la solicitud enviada a diseño y la información que este área devuelva con el pedido y la cotización correspondientes.
 
 ### Requisitos no funcionales propuestos
 - **RNF-COT-02.3 — Validación:** Los datos deberán validarse conforme a su tipo, unidad y rango permitido antes de utilizarlos en cálculos.
@@ -51,14 +56,25 @@ Conservar el formato acordado en el documento base y generar automáticamente el
 - **RNF-COT-02.5 — Evolución:** La estructura de datos deberá permitir incorporar nuevas características de diseño sin invalidar cotizaciones históricas.
 
 ### Posible solución
-Modelar cada trabajo como una partida de cotización vinculada a un diseño y a una captura de parámetros. Separar los datos propios del diseño de los datos comerciales del pedido.
+Modelar cada trabajo como una partida de cotización vinculada a un diseño y a sus parámetros técnicos. Mantener diferenciados los datos técnicos del diseño y los datos comerciales del pedido.
 
-### Propuesta de implementación
-- Definir conceptos de partida de cotización, diseño y parámetros de trabajo; no asumir todavía que deban ser tablas o servicios separados.
-- Registrar unidades explícitas y validar rangos en el límite de entrada y en la lógica de cálculo.
-- Guardar una instantánea de los parámetros relevantes usados en cada cálculo para que una modificación posterior del diseño no altere el resultado histórico.
-- **Pendiente:** catálogo de parámetros por tipo de trabajo, formatos de importación y cuáles son obligatorios en cada escenario.
+### Opción de implementación seleccionada para el flujo funcional
+Utilizar solicitudes de diseño asociadas a cada trabajo y administrarlas mediante una cola de pendientes:
+1. Cotizaciones crea una solicitud vinculada al pedido, al trabajo y a la cotización.
+2. La solicitud queda pendiente para que el área de diseño la consulte y atienda.
+3. Diseño registra las características técnicas y el tiempo estimado de elaboración.
+4. La solicitud pasa por los estados **pendiente**, **en proceso** y **completada**.
+5. Cotizaciones recupera la respuesta y utiliza la información para calcular el costo del trabajo.
 
+Esta opción permite que diseño atienda las solicitudes de manera independiente y que cotizaciones consulte el resultado cuando esté disponible.
+
+**Pendiente de decisión:** La tecnología de comunicación entre las áreas (API, eventos, interfaz compartida u otra alternativa). La selección de la cola de pendientes es una definición del flujo funcional, no una decisión arquitectónica sobre dicha tecnología.
+
+### Otras consideraciones de implementación pendientes
+- Definir los datos técnicos y las unidades requeridas por tipo de trabajo.
+- Definir qué datos son obligatorios para realizar cada cálculo y cuáles permiten únicamente una estimación.
+- Definir cómo se manejarán las correcciones o actualizaciones de una respuesta de diseño y su efecto en cálculos ya realizados.
+- Definir la tecnología de persistencia y comunicación sin asumir que diseño y cotizaciones deban ser servicios o bases de datos separados.
 ## N-COT-03 — Mostrar los costos por pedido y el total de la cotización
 
 ### Requisitos funcionales propuestos
