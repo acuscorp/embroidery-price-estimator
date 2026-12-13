@@ -39,21 +39,28 @@ Conservar el formato acordado en el documento base y generar automáticamente el
 
 ## N-COT-02 — Registrar la información del diseño necesaria para calcular costos
 
-### Requisitos funcionales propuestos
-- **RF-COT-02.4:** El sistema deberá permitir registrar los datos técnicos y comerciales requeridos para identificar cada trabajo y calcular su costo.
-- **RF-COT-02.5:** El sistema deberá permitir distinguir los datos capturados manualmente de los proporcionados por el área de diseño. La procedencia deberá reflejar si la información fue capturada provisionalmente en cotizaciones o devuelta por diseño; no se presupone una importación desde herramientas externas.
-- **RF-COT-02.6:** El sistema deberá indicar qué datos requeridos faltan para efectuar un cálculo, en lugar de presentar un resultado como definitivo.
-- **RF-COT-02.7:** El sistema deberá mantener asociados los datos utilizados en el cálculo con la partida de cotización correspondiente.
+### Requisitos funcionales acordados
+- **RF-COT-02.1:** El sistema deberá permitir asociar a cada pedido incluido en una cotización el diseño correspondiente.
+- **RF-COT-02.2:** El sistema deberá permitir registrar las características del trabajo que sean necesarias para calcular su costo de elaboración.
+- **RF-COT-02.3:** El sistema deberá disponer de la información necesaria para obtener el costo de cada pedido y el total de la cotización.
+- **RF-COT-02.4:** Mientras no exista una integración con el área de diseño, el sistema deberá permitir capturar manualmente los datos técnicos necesarios para identificar el trabajo y calcular su costo. Estos datos tendrán carácter provisional hasta que el área de diseño proporcione la información correspondiente.
+- **RF-COT-02.5:** El sistema deberá permitir registrar la información técnica y el tiempo estimado de elaboración que proporcione el área de diseño para cada trabajo.
+- **RF-COT-02.6:** El sistema deberá mantener relacionada la solicitud enviada a diseño y la información que este área devuelva con el pedido y la cotización correspondientes.
 
-### Requisitos funcionales acordados durante la revisión
-- **RF-COT-02.8:** Mientras no exista una integración con el área de diseño, el sistema deberá permitir capturar manualmente los datos técnicos necesarios. Estos datos tendrán carácter provisional hasta que diseño proporcione la información correspondiente.
-- **RF-COT-02.9:** El sistema deberá permitir registrar la información técnica y el tiempo estimado de elaboración que proporcione el área de diseño para cada trabajo.
-- **RF-COT-02.10:** El sistema deberá mantener relacionada la solicitud enviada a diseño y la información que este área devuelva con el pedido y la cotización correspondientes.
+### Requisitos funcionales adicionales propuestos, pendientes de validación
+- **RF-COT-02.7:** El sistema deberá permitir distinguir los datos capturados manualmente de los proporcionados por el área de diseño. La procedencia deberá reflejar si la información fue capturada provisionalmente en cotizaciones o devuelta por diseño; no se presupone una importación desde herramientas externas.
+- **RF-COT-02.8:** El sistema deberá indicar qué datos requeridos faltan para efectuar un cálculo, en lugar de presentar un resultado como definitivo.
+- **RF-COT-02.9:** El sistema deberá mantener asociados los datos específicos utilizados en cada cálculo con la partida de cotización correspondiente.
 
-### Requisitos no funcionales propuestos
-- **RNF-COT-02.3 — Validación:** Los datos deberán validarse conforme a su tipo, unidad y rango permitido antes de utilizarlos en cálculos.
-- **RNF-COT-02.4 — Consistencia:** Las unidades y convenciones de los datos técnicos deberán ser uniformes o convertirse explícitamente.
-- **RNF-COT-02.5 — Evolución:** La estructura de datos deberá permitir incorporar nuevas características de diseño sin invalidar cotizaciones históricas.
+### Requisitos no funcionales acordados
+- **RNF-COT-02.1:** La información registrada deberá ser consistente y estar relacionada con el pedido y diseño correspondientes.
+- **RNF-COT-02.2:** La información deberá conservarse y estar disponible para su consulta mientras la cotización exista.
+- **RNF-COT-02.3 — Trazabilidad:** Deberá ser posible identificar la solicitud de diseño y relacionar su respuesta con el trabajo para el que fue solicitada.
+
+### Requisitos no funcionales adicionales propuestos, pendientes de validación
+- **RNF-COT-02.4 — Validación:** Los datos deberán validarse conforme a su tipo, unidad y rango permitido antes de utilizarlos en cálculos.
+- **RNF-COT-02.5 — Consistencia de unidades:** Las unidades y convenciones de los datos técnicos deberán ser uniformes o convertirse explícitamente.
+- **RNF-COT-02.6 — Evolución:** La estructura de datos deberá permitir incorporar nuevas características de diseño sin invalidar cotizaciones históricas.
 
 ### Posible solución
 Modelar cada trabajo como una partida de cotización vinculada a un diseño y a sus parámetros técnicos. Mantener diferenciados los datos técnicos del diseño y los datos comerciales del pedido.
