@@ -20,7 +20,7 @@ Este documento complementa el registro de necesidades existente. Propone requisi
 ### Requisitos funcionales propuestos
 - **RF-COT-01.4:** El sistema deberá asignar el folio al registrar una nueva cotización, sin requerir que el usuario lo capture manualmente.
 - **RF-COT-01.5:** El sistema deberá permitir localizar una cotización por su folio.
-- **RF-COT-01.6:** El sistema deberá conservar la relación entre el folio y el cliente asociado, aun cuando posteriormente se actualicen los datos de contacto del cliente.
+- **RF-COT-01.6:** El sistema deberá conservar en cada cotización los datos del cliente tal como estaban al momento de crearla. Si se requiere modificar esos datos para una nueva propuesta, deberá generarse una nueva cotización.
 
 ### Requisitos no funcionales propuestos
 - **RNF-COT-01.3 — Unicidad concurrente:** La generación del folio deberá evitar duplicados incluso cuando se registren cotizaciones simultáneamente.
