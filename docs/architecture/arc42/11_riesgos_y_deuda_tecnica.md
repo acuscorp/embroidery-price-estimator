@@ -1,34 +1,41 @@
 # 11. Riesgos y deuda técnica
 
-**Estado del apartado:** Disponible parcialmente (consolida riesgos de contexto, incertidumbres de dominio y observaciones sobre el código actual registradas en los diagnósticos).
+**Estado del apartado:** Actualizado y alineado con **M02** (`CL02.04.01_RIESGO_ARQUITECTONICO.md`, 2026-12-20). Separa **riesgos futuros priorizados** (sin inventar probabilidades numéricas), **problemas/deuda técnica observada en el estado actual** y **definiciones aún pendientes**.
 
-## 11.1 Riesgos arquitectónicos y de proyecto identificados
+## 11.1 Riesgos arquitectónicos y de proyecto priorizados
 
-| ID | Riesgo / incertidumbre | Origen | Impacto potencial | Mitigación o acción pendiente |
-|---|---|---|---|---|
-| **R-01** | **Dependencia de un único desarrollador con disponibilidad variable y sin calendario formal** | `CL01.04.01 §4.2` (`Confirmado`) | Si la arquitectura objetivo introduce demasiadas piezas técnicas o burocracia funcional, el proyecto puede estancarse o volverse difícil de mantener. | Mantener alcance pragmático (como ya se hizo al descartar fiscal/nómina/APS/lotes), documentar decisiones en arc42 y avanzar incrementalmente por especificaciones SDD. |
-| **R-02** | **Desfase entre inventario registrado en sistema e inventario físico real del taller** | `CL01.02.01 §6.1.14`, `EVALUACION_CAPACIDADES_NEGOCIO §1` | Como los consumibles (hilo, pellón) se descuentan inicialmente por estimación y no pesando cada prenda, las alertas de stock mínimo pueden volverse inexactas con el tiempo. | Mitigación funcional ya acordada: habilitar **conteos físicos/cíclicos ligeros y ajustes con motivo obligatorio**. Pendiente definir su periodicidad operativa. |
-| **R-03** | **Falta de definición de topología multiusuario, concurrencia real y respaldos** | `CL01.01.01 §3`, `CL01.04.01 §4.3` | SQLite local y el estado de sesión en Streamlit funcionan para uso individual, pero un uso concurrente por varias áreas (Ventas, Producción, Almacén, Finanzas) sin evaluar despliegue ni bloqueo puede generar bloqueos o pérdida de datos ante fallo de disco. | Levantar requisitos de despliegue, concurrencia, respaldos y recuperación antes de escalar a operación multi-área. |
-| **R-04** | **Erosión silenciosa de rentabilidad por desajuste entre costos cotizados y costos reales** | `CL01.04.01 §2.1`, `EVALUACION_CAPACIDADES_*` | Subidas de insumos, fletes foráneos, prendas dañadas en bordadora o gastos fijos mayores a los estimados pueden reducir el margen real sin notarlo al cotizar. | Mitigación acordada a nivel de alcance: avisos de variación de costo en Compras, prorrateo de fletes, registro de merma por pedido y comparativo de gastos/utilidad real vs. cotizada. |
-| **R-05** | **Fuga o pérdida de archivos maestros editables de ponchado (`.emb`)** | `EVALUACION_CAPACIDADES_NEGOCIO §3` | Sin separación de permisos ni política de respaldo documental, los editables pueden extraviarse, sobrescribirse o descargarse sin control. | Separar almacenamiento y permisos entre `.emb` (restringido) y `.dst` (operativo), e incluir los archivos en la estrategia futura de respaldos. |
-| **R-06** | **Evolución futura de acceso directo para clientes sin alcance definido** | `CL01.04.01 §3.2` | Exponer partes de una aplicación pensada inicialmente para red/uso interno sin fronteras claras de autenticación y autorización abriría riesgos de seguridad y privacidad. | No exponer vistas internas; tratar el acceso externo de clientes como capacidad futura separada cuando se especifique su alcance. |
+| Prioridad | ID | Riesgo / incertidumbre | Origen | Consecuencia principal | Técnica proporcionada / mitigación | Riesgo residual / dato faltante |
+|---|---|---|---|---|---|---|
+| **1.ª (Alta)** | **R-04** | **Pérdida de datos y archivos sin respaldo probado** | `CL01.04.01 §4.3`, `CL02.04.01 §7.2` | Pérdida de cotizaciones, pedidos, historial financiero y archivos `.emb`/`.dst` ante falla de almacenamiento o error operativo. | **Ensayo operativo real** de respaldo y restauración completa desde copia antes de operar en producción. | Falta acordar **RPO/RTO** tolerables y volumen anual de archivos binarios. |
+| **2.ª (Alta)** | **R-01** | **Modalidad de acceso no decidida (solo local vs. móvil/remoto)** | `CL01.04.01 §4.3`, `CL02.02.01 §7.1` | Rediseño estructural en red, autenticación y exposición de datos si luego se exige acceso desde celular fuera del taller. | **Entrevista / cuestionario acotado** para decidir si el acceso externo entra en la primera etapa o se difiere. | Reabrir evaluación si cambia la operación fuera del taller. |
+| **3.ª (Media)** | **R-07** | **Error de captura en actualización automática de costos desde Compras** | `CL02.01.01_COMPRAS.md` (`RF-COMP-07`), `CL02.04.01 §7.1` | Cotizaciones nuevas emitidas con costos equivocados (sobrecobro o pérdida de margen) si se captura mal un precio o flete (las emitidas no se alteran por `SC-04`). | **Revisión de requisitos + prueba de escenario** (*propuesta*): alertas de variación inusual y bitácora del precio anterior para revertir fácilmente. | Pendiente definir el `%` de variación que dispara alerta. |
+| **Media** | **R-02** | **Concurrencia (`2–5` usuarios) frente a integridad transaccional** | `CL02.03.01 §7.3`, `specs/pedidos` (`NFR-03`) | Bloqueos operativos en mostrador/piso o conflictos en asignaciones, folios y entregas simultáneas. | Prueba de contención / ensayo sobre operaciones críticas con `2–5` usuarios concurrentes. | Pendiente validar con la estrategia de persistencia elegida en `CL02.05.01/02`. |
+| **Media** | **R-03** | **Dependencia de un único desarrollador con disponibilidad variable** | `CL01.04.01 §4.2` | Estancamiento o alta curva de aprendizaje si la arquitectura añade complejidad innecesaria. | Alcance pragmático (sin fiscal/nómina/APS/lotes/mostrador), fronteras claras por módulo y documentación SDD/arc42. | Criterio observable de modificabilidad aún abierto. |
+| **Baja–Media** | **R-05** | **Fuga o acceso indebido a archivos maestros `.emb` o datos sensibles** | `CL02.01.01_DISENO_Y_PONCHADO.md` (`AM-DIS-04`), `CL02.01.01_PERSONAL_RRHH.md` (`RC-RRHH-01`) | Extracción/modificación no autorizada del editable `.emb` o exposición del expediente laboral. | Validar autorización en capa de servicio (`SC-02`, `SC-08`) y separar almacenamiento de `.emb` vs. `.dst`. | Verificar almacenamiento físico y auditoría de descargas. |
+| **Baja (futura)** | **R-06** | **Evolución futura de acceso directo para clientes sin alcance definido** | `CL01.04.01 §3.2` | Exponer vistas internas sin fronteras claras de autenticación/autorización. | Mantener clientes fuera del alcance actual y tratarlo como proyecto/frontera separada. | Ninguna en esta etapa. |
 
-## 11.2 Deuda técnica y documental observada en el estado actual
+## 11.2 Problemas y deuda técnica observada en el estado actual
 
-1. **Concentración de responsabilidades en vistas del Cotizador actual (`Confirmado` en `CL01.01.01 §3`):**
-   - La pantalla principal de cotización (`views/pages/quote.py` y auxiliares) concentra captura, validaciones de estado de sesión, orquestación de cálculo y llamadas a persistencia, lo cual dificultará reutilizar reglas si más áreas o interfaces interactúan con el dominio.
-2. **Modelos preliminares sin flujo funcional completo (`Confirmado` en `CL01.01.01 §3`):**
-   - En `models/` existen contratos iniciales (`Order`, `Payment`, `User`) anteriores o parciales respecto a las especificaciones vigentes (`specs/pedidos/spec.md`, donde `Orden` ya no es entidad obligatoria). Antes de implementar nuevas fases convendrá alinear esos contratos con las specs vigentes (previa autorización explícita para tocar código).
-3. **Reglas operativas finas aún abiertas (`Pendiente`):**
-   - Matriz cerrada de roles, permisos por área y límites para otorgar permisos adicionales (`CL01.04.01 §3.5`).
-   - Momento exacto de descontar consumibles en Almacén (al asignar, iniciar o terminar pedido) y manejo de sobrantes (`CL01.02.01 §6.1.14`).
-   - Canal concreto de aviso interno cuando Producción marca un pedido `Listo para entregar` o cuando salta una alerta de stock mínimo (`001-finanzas-ventas`, `EVALUACION_CAPACIDADES_NEGOCIO`).
-   - Porcentaje mínimo de anticipo, criterio de prorrateo de fletes, turnos semilla de operadores y formato exacto de exportación para el contador externo.
+1. **Sobrescritura de cotizaciones guardadas (`CT-COT-10`, problema actual observado):**
+   - En `repositories/quote_repository.py` (verificado por `tests/test_quote_folios.py::test_editing_quote_keeps_its_original_folio`, precio `10 → 25`), guardar usando un folio existente sobrescribe el registro en lugar de preservar inmutabilidad y crear nueva cotización con folio nuevo (salvo conversión preliminar → definitiva).
+2. **Desalineación entre `specs/` antiguos y decisiones de M02 (`Confirmado` en auditoría 2026-12-20):**
+   - `specs/pedidos/spec.md`, `specs/001-finanzas-ventas/spec.md` y `specs/cotizador/spec.md` fueron redactados antes de M01/M02 y difieren en roles (`2` vs. `6` + delegación), anticipos (`AC-01b` vs. 30/50 % con advertencia + 100 % bloqueo de entrega), cancelación en `Pendiente`, transferencias `Pendiente de confirmar`, recibos/corte diario y actualización automática de costos desde Compras. **Regla vigente:** M02 prevalece hasta actualizar los `specs/`.
+3. **Concentración de responsabilidades en vistas del Cotizador actual (`Confirmado` en `CL01.01.01 §3`):**
+   - `views/pages/quote.py` y auxiliares mezclan captura, estado de sesión, orquestación y llamadas a persistencia.
+4. **Modelos preliminares parciales (`Confirmado` en `CL01.01.01 §3`):**
+   - `models/contracts.py` contiene `Order`, `Payment` y `User` previos a las definiciones de M02 (donde no existe entidad `Orden` ni `Venta`, `ClientSnapshot` no tiene `rfc` ni contacto de empresa, y `UserRole` solo tiene `2` roles).
+
+## 11.3 Definiciones finas aún pendientes (fuera de los riesgos altos)
+
+- Matriz cerrada de permisos por acción y área (`AM-USR-02`) y catálogo cerrado de eventos de bitácora (`AM-REP-03`).
+- Frecuencia de conteos cíclicos y umbral de «ajuste grande» en Almacén (`AM-ALM-06`).
+- Umbral de desviación en tiempo estimado vs. real y periodicidad de mantenimientos en Producción (`AM-PROD-06`, `AM-PROD-07`).
+- Tiempo máximo de generación de PDF, volumen anual de archivos binarios y formato exacto de columnas CSV para el contador externo.
+- Flujo de restablecimiento de contraseña por el `Administrador` (`AM-USR-01`).
 
 ## Trazabilidad de fuentes
 
-- [CL01.01.01_CONCEPTO_Y_PROPOSITO.md](../diagnostico/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) (§3)
-- [CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md](../diagnostico/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md) (§6.1.14, §6.2.10)
-- [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](../diagnostico/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md) (§3.5, §4.2, §6, §7)
-- [ARC42_TRACEABILITY.md](../ARC42_TRACEABILITY.md)
-- [EVALUACION_CAPACIDADES_NEGOCIO.md](../diagnostico/EVALUACION_CAPACIDADES_NEGOCIO.md) y [EVALUACION_CAPACIDADES_ADMIN.md](../diagnostico/EVALUACION_CAPACIDADES_ADMIN.md)
+- [CL02.04.01_RIESGO_ARQUITECTONICO.md](../curriculum/Classes/M02/Aplicacion/CL02.04.01_RIESGO_ARQUITECTONICO.md) (§7, `EV-SAC01-CL02.04.01-01`)
+- [CL02.03.01_ESCENARIOS_DE_CALIDAD.md](../curriculum/Classes/M02/Aplicacion/CL02.03.01_ESCENARIOS_DE_CALIDAD.md) (`SC-01` a `SC-14`)
+- [CL02.02.01_DRIVERS_ARQUITECTONICOS.md](../curriculum/Classes/M02/Aplicacion/CL02.02.01_DRIVERS_ARQUITECTONICOS.md) (§7, 14 drivers candidatos)
+- Fichas validadas `CL02.01.01_*.md` (13 áreas) y [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](../curriculum/Classes/M01/Aplicacion/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md)
