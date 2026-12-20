@@ -1,6 +1,6 @@
 # 1. Introducción y objetivos
 
-**Estado del apartado:** Base disponible (sujeta a evolución curricular).
+**Estado del apartado:** Actualizado y alineado con **M01 y M02** (`CL02.01.01` — 13 fichas validadas, `CL02.02.01`, `CL02.03.01`; 2026-12-20). Los `specs/` anteriores se actualizarán en una etapa posterior.
 
 ## 1.1 Propósito y visión general
 
@@ -24,8 +24,16 @@ De acuerdo con `CL01.04.01`, el sistema objetivo busca integrar tres resultados 
 
 ## 1.3 Resumen de alcance funcional objetivo (`Acordado` en evaluación de capacidades)
 
-- **Se incluye en la visión objetivo:** operación integral del taller con prevención de stock mínimo, conteos y ajustes con motivo, pagos y corte diario de caja, recetas técnicas de máquina y separación `.emb`/`.dst`, cola por bordadora y control de mermas/mantenimiento, compras con verificación de recepción y alertas de variación de costo, vista 360° y recompra de clientes, comparación de gastos/utilidad real vs. cotizada, expediente y asistencia ligera de personal, permisos granulares y tablero ejecutivo.
-- **Se excluye deliberadamente en esta etapa (`Descartado por el usuario`):** compras automáticas sin revisión humana, transferencias multi-bodega, lotes/series por movimiento, comités multinivel de ingeniería (ECO) o licitaciones, planificador algorítmico APS/OEE por micro-paro, CRM de marketing masivo, comisiones/destajo y cálculo o timbrado fiscal interno de impuestos o nómina (delegados al contador externo).
+- **Se incluye en la visión objetivo (`Confirmado` en M02):**
+  - Cotizador dual (`Rápida`/`Detallada`, `preliminar`/`definitiva`), vigencias (15 días configurable), imágenes de referencia (`.png`/`.jpg`, máx. 5 MB, 3 por línea) y aislamiento de costos en el PDF del cliente.
+  - Diseño y Ponchado unificados, receta técnica de máquina, aprobación de muestras y separación de archivos `.emb` vs. `.dst`.
+  - Pedidos derivados de cotización aceptada (sin entidad `Orden`), advertencia de anticipo 30 % diseño / 50 % inicio con excepción del `Jefe de producción`, y cancelación directa en `Pendiente` solo por `Administrador`.
+  - Producción y Maquinaria: cola priorizada por bordadora, multi-operador/máquina por evento, tiempos activos reales, merma y bloqueo/advertencia en máquinas `Fuera de servicio`.
+  - Almacén: control físico por color/código y presentación, custodia separada de prendas de maquila del cliente, consumibles generales/refacciones, conteos con motivo y alertas de stock mínimo.
+  - Compras y Proveedores: recepción física separada de la administrativa, prorrateo de fletes (por importe o unidad), **actualización automática del costo base** en Cotizador (sin alterar emitidas), prepagos y verificación cruzada (*3-Way Match*).
+  - Ventas y Finanzas operativas (sin entidad `Venta`): cobros por pedido, transferencias `Pendiente de confirmar` (solo `Administrador`), **bloqueo estricto de entrega** sin 100 % pagado confirmado, reembolsos solo por `Administrador`, recibos PDF, cobranza y corte diario de caja.
+  - Contabilidad operativa (gastos reales vs. Cotizador, cuentas por pagar, vínculo manual de CFDI y utilidad real), Personal y asistencia ligera (expediente separado de cuenta de usuario), 6 roles base + permisos granulares con delegación por área, bitácora transversal inmutable y tablero ejecutivo / exportación CSV-PDF.
+- **Se excluye deliberadamente en esta etapa (`Descartado por el usuario`):** venta directa de artículos de mostrador (`CT-ALM-02`, `CT-VTA-01`), entidad separada `Orden` (`CT-PED-01`), envíos automáticos externos (WhatsApp/correo), compras automáticas sin revisión humana, transferencias multi-bodega, lotes/series, comités multinivel de ingeniería (ECO) o licitaciones, planificador algorítmico APS/OEE por micro-paro, CRM de marketing masivo, comisiones/destajo y cálculo o timbrado fiscal interno de impuestos o nómina (delegados al contador externo).
 
 ## 1.4 Preocupaciones principales de calidad (vista ejecutiva)
 
@@ -48,3 +56,4 @@ Las prioridades cualitativas expresadas por los participantes (detalladas en [10
 - [CL01.01.01_CONCEPTO_Y_PROPOSITO.md](../diagnostico/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) (§2, §3)
 - [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](../diagnostico/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md) (§2, §3)
 - [EVALUACION_CAPACIDADES_NEGOCIO.md](../diagnostico/EVALUACION_CAPACIDADES_NEGOCIO.md) y [EVALUACION_CAPACIDADES_ADMIN.md](../diagnostico/EVALUACION_CAPACIDADES_ADMIN.md)
+- Fichas validadas de **M02**: `curriculum/Classes/M02/Aplicacion/CL02.01.01_*.md` (13 áreas), `CL02.02.01_DRIVERS_ARQUITECTONICOS.md` y `CL02.03.01_ESCENARIOS_DE_CALIDAD.md`

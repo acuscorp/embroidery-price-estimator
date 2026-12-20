@@ -1,6 +1,6 @@
 # 5. Vista de bloques de construcción
 
-**Estado del apartado:** Adaptar — presenta por separado **5.1 la estructura técnica observada en el sistema actual** y **5.2 la descomposición conceptual de dominio del sistema objetivo** (la traducción del sistema objetivo a componentes técnicos de software está `Pendiente` de decisiones arquitectónicas posteriores).
+**Estado del apartado:** Actualizado y trazado a las **13 fichas validadas de `CL02.01.01`** (2026-12-20). Presenta por separado **5.1 la estructura técnica observada en el sistema actual** y **5.2 la descomposición conceptual de dominio del sistema objetivo** (la traducción a componentes técnicos de software queda reservada para `CL02.05.01/02`).
 
 ## 5.1 Nivel 1 — Sistema actual implementado (`Confirmado` por inspección estática)
 
@@ -24,7 +24,7 @@ flowchart TB
     subgraph Comercial["Ámbito Comercial y Diseño"]
         CLI["Clientes ( y contactos empresariales )"]
         DIS["Catálogo de Diseños ( recetas, variantes, .emb / .dst )"]
-        MAT["Catálogo de Materiales y Artículos + Parámetros de Costos"]
+        MAT["Catálogo de Materiales y Parámetros de Costos"]
         COT["Cotizador y Administración de Cotizaciones"]
     end
 
@@ -55,7 +55,7 @@ flowchart TB
     PED <--> ALM
     PROD <-->|"Disponibilidad / incidencias"| ALM
     COMP <-->|"Recepción física / precios"| ALM
-    COMP -.->|"Aviso variación de costo"| MAT
+    COMP -.->|"Actualización automática costo base"| MAT
     PED <--> PAG
     PAG --> CONT
     COMP --> CONT
@@ -64,19 +64,21 @@ flowchart TB
 
 ### Resumen de responsabilidades y límites por bloque conceptual objetivo
 
-| Bloque conceptual | Qué administra (propiedad) | Qué NO hace (límite explícito) |
-|---|---|---|
-| **Clientes** | Identificación, contactos múltiples por empresa/escuela, domicilios y datos fiscales opcionales. | No es dueño de cotizaciones, pedidos, diseños ni saldos (la Vista 360° solo los consulta). |
-| **Catálogo de Diseños** | Especificaciones técnicas, variantes derivadas, receta de máquina, muestras aprobadas y resguardo diferenciado `.emb` vs. `.dst`. | No calcula precios ni edita ponchados por sí mismo (el ponchado se elabora fuera y se registra). |
-| **Materiales, Artículos y Costos** | Presentaciones, unidades, precios de referencia y tarifas directas/indirectas usadas al cotizar. | No controla existencias físicas (responsabilidad de Almacén). |
-| **Cotizador y Cotizaciones** | Cálculo de propuestas, *snapshots* históricos, vigencia, seguimiento de enviadas, recompra con recálculo y registro de aceptación. | No genera pedidos automáticamente al aceptarse (`Q-04`). |
-| **Pedidos** | Trabajo individual por diseño y cantidad, estados (`Pendiente`, `En producción`, `Listo para entregar`, `Entregado`, `Cancelado`) y movimientos de entrega/ajuste. | No almacena el detalle interno de pausas de máquina ni existencias de almacén. |
-| **Producción y Maquinaria** | Viabilidad operativa del diseño, cola priorizada por bordadora, asignación de máquinas/operadores, tiempos activos reales, prendas dañadas y mantenimiento de equipos. | No modifica archivos de ponchado ni declara entregado un pedido al cliente. |
-| **Almacén** | Entradas físicas, salidas, reservas vs. asignaciones, alertas de stock mínimo, conteos/ajustes con motivo y reincorporación autorizada de devoluciones. | No gestiona compras ni proveedores, ni realiza compras automáticas. |
-| **Compras y Proveedores** | Proveedores, historial de precios/tiempos, órdenes/registros de compra, prorrateo de fletes, recepción parcial y verificación previa a pago (*3-Way Match*). | No suma inventario sin confirmación física de Almacén ni sobrescribe sin aviso los costos del Cotizador. |
-| **Finanzas de Pedidos** | Pagos por pedido, estado pendiente de confirmación en transferencias, devoluciones separadas, recibos PDF, cobranza por cliente y corte diario de caja. | No distribuye automáticamente un pago entre varios pedidos (`P-05`). |
-| **Contabilidad Operativa** | Gastos reales vs. estimados en Cotizador, cuentas por pagar a proveedores, vínculo interno de UUID/CFDI y utilidad real vs. cotizada. | No calcula impuestos fiscales por periodo ni timbra CFDI directamente (contador externo). |
-| **Personal y Asistencia** | Expediente básico separado de cuentas de usuario y registro ligero de turnos/ausencias/horas extra exportable. | No calcula comisiones, destajo ni nómina fiscal interna. |
+| Bloque conceptual | Ficha `CL02.01.01` | Qué administra (propiedad) | Qué NO hace (límite explícito) |
+|---|---|---|---|
+| **Clientes** | `CL02.01.01_CLIENTES.md` | Identificación, contactos/sucursales por empresa o escuela, RFC opcional para todos y archivado sin borrado con historial. | No es dueño de cotizaciones, pedidos, diseños ni saldos (la Vista 360° solo los consulta). |
+| **Catálogo de Diseños** | `CL02.01.01_DISENO_Y_PONCHADO.md` | Diseño y Ponchado unificado: especificaciones técnicas, variantes, hoja técnica, muestras aprobadas y resguardo `.emb` vs. `.dst`. | No calcula precios ni edita ponchados por sí mismo (se elaboran fuera y se registran). |
+| **Materiales y Costos** | `CL02.01.01_CONFIGURACION_COSTOS.md` | Presentaciones, unidades, merma, precios de referencia, gastos indirectos, metas y plantillas (solo `Administrador` edita). | No controla existencias físicas ni artículos de venta directa de mostrador. |
+| **Cotizador y Cotizaciones** | `CL02.01.01_NECESIDADES_Y_REQUISITOS.md` | Modalidades `Rápida`/`Detallada`, `preliminar`/`definitiva`, snapshots, vigencia (15 d), imágenes (5 MB/3) y aceptación. | No genera pedidos automáticamente ni muestra costos internos en PDF al cliente. |
+| **Pedidos** | `CL02.01.01_PEDIDOS.md` | Trabajo individual por diseño/cantidad (sin entidad `Orden`), estados oficiales, advertencia anticipo 50 % (excepción `Jefe de producción`) y cancelación en `Pendiente` (solo `Administrador`). | No almacena pausas internas de máquina ni existencias de almacén. |
+| **Producción y Maquinaria** | `CL02.01.01_PRODUCCION_Y_MAQUINARIA.md` | Viabilidad del diseño, cola priorizada, multi-operador/máquina, tiempos activos reales, merma y estados de bordadora (`Fuera de servicio` bloquea/advierte). | No modifica archivos de ponchado ni declara entregado un pedido al cliente. |
+| **Almacén** | `CL02.01.01_ALMACEN.md` | Entradas físicas, salidas al iniciar producción, control por color/cono, custodia de maquila, consumibles generales/refacciones, conteos con motivo y alertas mínimas. | No gestiona compras, proveedores ni venta directa de mostrador. |
+| **Compras y Proveedores** | `CL02.01.01_COMPRAS.md` | Proveedores, historial de precios/tiempos, prorrateo de fletes (importe o unidad), **actualización automática del costo base** al Cotizador, prepagos y *3-Way Match*. | No suma inventario sin confirmación física de Almacén ni altera cotizaciones emitidas. |
+| **Ventas y Finanzas de Pedidos** | `CL02.01.01_VENTAS.md` | Cobros por pedido, transferencias `Pendiente de confirmar` (solo `Administrador`), **bloqueo estricto de entrega** sin 100 % pagado confirmado, reembolsos (solo `Administrador`), recibos PDF y corte diario. | No es entidad `Venta` ni rol `Ventas`; no distribuye pagos entre varios pedidos ni envía avisos externos. |
+| **Contabilidad Operativa** | `CL02.01.01_CONTABILIDAD.md` | Gastos reales vs. Cotizador (solo alerta), cuentas por pagar a proveedores, vínculo manual de CFDI (`Pendiente`/`Emitido`/`Cancelado`) y utilidad real vs. cotizada. | No calcula impuestos fiscales por periodo ni timbra CFDI (contador externo). |
+| **Personal y Asistencia** | `CL02.01.01_PERSONAL_RRHH.md` | Expediente básico separado de cuenta de usuario (solo `Administrador`) y registro ligero de turnos/ausencias aprobado por `Jefe de producción` o `Administrador`. | No calcula comisiones, destajo ni nómina fiscal interna. |
+| **Usuarios, Roles y Permisos** | `CL02.01.01_USUARIOS_ROLES.md` | 6 roles base (`Administrador`, `Operador`, `Jefe de producción`, `Almacén`, `Diseño y Ponchado`, `Compras`) + permisos granulares + delegación por área. | Sin registro público ni borrado físico de cuentas con auditoría. |
+| **Historial y Reportes** | `CL02.01.01_HISTORIAL_REPORTES.md` | Bitácora transversal inmutable (solo operaciones críticas), tableros de Dirección (rango libre con atajos) y exportación CSV/PDF. | No modifica registros originales ni duplica la propiedad de datos de otras áreas. |
 
 ## Trazabilidad de fuentes
 
