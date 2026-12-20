@@ -78,12 +78,27 @@ Los detalles completos de comparación y *trade-offs* se conservan en [CL02.05.0
 
 ---
 
-## 9.4 Decisiones tecnológicas derivadas aún pendientes
+## 9.4 Decisiones técnicas derivadas aprobadas (`ADR-06` a `ADR-08`, 2026-12-20)
 
-1. Motor de persistencia para despliegue web centralizado (`SQLite` vs. `PostgreSQL`) y estrategia de concurrencia (`R-02`).
-2. Estrategia y automatización de respaldos coordinados BD + archivos (`R-04`, RPO/RTO).
-3. Esquema de versionado de snapshots históricos y migraciones (`SC-10`, `CT-COT-10`).
-4. Plataforma de hosting y frontend adaptable para PC y celular (`Streamlit` vs. API + frontend separado).
+### ADR-06 — PostgreSQL como motor de persistencia objetivo
+- **Estado:** Aprobado (2026-12-20)
+- **Contexto:** El despliegue web centralizado (`ADR-01`) con `2–5` usuarios simultáneos (`SC-07`), transacciones compuestas (`NFR-03`) y bitácora central (`ADR-04`) exige concurrencia confiable y cero bloqueos operativos (`R-02`).
+- **Decisión:** Adoptar **PostgreSQL** como base de datos objetivo del sistema integral (manteniendo migración aditiva e importación desde `cotizaciones.db` SQLite actual).
+- **Consecuencias:** Mejor concurrencia, integridad referencial y respaldo estándar (`pg_dump`); añade operación básica de motor servidor y migraciones de esquema.
+
+### ADR-07 — Backend Python (FastAPI) + frontend web adaptable para PC y celular
+- **Estado:** Aprobado (2026-12-20)
+- **Contexto:** Se requiere acceso cómodo desde PC y celular (`ADR-01`), validación efectiva de permisos en servicio (`ADR-05`, `RC-USR-01`) y desacoplamiento total del motor de cálculo respecto a la UI (`C-12`).
+- **Decisión:** Construir el backend objetivo en **Python (ej. FastAPI)** exponiendo casos de uso y autorización, junto con un **frontend web adaptable (responsive)** en lugar de depender de Streamlit para la operación multi-área.
+- **Consecuencias:** Experiencia superior en celular, sesiones seguras y separación limpia UI/servicios; implica mayor esfuerzo inicial que extender Streamlit y mantener la compatibilidad del cotizador actual durante la transición.
+
+### ADR-08 — Hosting en nube ligera con HTTPS y respaldos diarios (`RPO 24 h / RTO mismo día`)
+- **Estado:** Aprobado (2026-12-20)
+- **Contexto:** `ADR-01` requiere disponibilidad web segura para PC y celular y `R-04` prioriza la recuperación ante fallos sin administrar infraestructura pesada con 1 desarrollador.
+- **Decisión:** Desplegar en un **servidor o PaaS / VPS ligero** con HTTPS y **respaldos automáticos diarios coordinados** de PostgreSQL y almacenamiento de archivos (`ADR-03`), con objetivos **RPO = 24 h** y **RTO = mismo día**.
+- **Consecuencias:** Costo operativo predecible y recuperación acotada; exige ejecutar un ensayo real de restauración antes de salir a producción (`R-04`).
+
+*Umbral adicional confirmado (`R-07`, 2026-12-20):* en Compras, la actualización automática del costo base en Cotizador dispara alerta cuando la variación supera **`±15 %`** respecto al precio anterior.
 
 ## Trazabilidad de fuentes
 

@@ -1,6 +1,6 @@
 # 7. Vista de despliegue
 
-**Estado del apartado:** Sin evidencia para el sistema objetivo (se registra únicamente lo observado en el sistema actual local y los asuntos que deberán resolverse en clases posteriores de la ruta curricular).
+**Estado del apartado:** Actualizado con las decisiones aprobadas en **M02** (`ADR-01`, `ADR-03`, `ADR-06`, `ADR-07`, `ADR-08`; 2026-12-20). Separa **7.1 la situación actual local** y **7.2 la topología objetivo aprobada**.
 
 ## 7.1 Situación actual observada (`Confirmado` por inspección estática del repositorio)
 
@@ -22,17 +22,30 @@ flowchart LR
 - La inspección estática del código no demuestra cómo se ejecuta hoy en producción en el taller, cuántas personas acceden simultáneamente, dónde residen los respaldos ni cómo se recuperaría ante fallos.
 - El equipo personal del desarrollador registrado en `CL01.04.01` (Ryzen 9 9900X, RTX 5070, 64 GB RAM, Windows 11 Pro + WSL 2) constituye el **entorno de desarrollo**, no un nodo de despliegue productivo aprobado.
 
-## 7.2 Situación objetivo (`Sin evidencia / Pendiente`)
+## 7.2 Situación objetivo aprobada (`ADR-01`, `ADR-03`, `ADR-06`, `ADR-07`, `ADR-08`)
 
-Para el sistema integral objetivo —donde participarán usuarios internos de Ventas, Diseño y Ponchado, Producción, Almacén, Compras, Administración/Finanzas y Dirección— **aún no se han tomado decisiones de despliegue**. Permanecen expresamente **Pendientes**:
+Para el sistema integral objetivo (`2–5` usuarios simultáneos en PC y celular, `1` desarrollador principal), se aprobó un **monolito modular web centralizado en nube ligera (VPS o PaaS)** con HTTPS y respaldos diarios automáticos:
 
-1. **Topología de ejecución:** si operará en servidor local dentro del taller (red LAN), en nube privada/VPS o en esquema híbrido.
-2. **Dispositivos cliente:** uso desde computadoras de escritorio/mostrador, tabletas en piso de bordadoras y posible consulta desde celular por Dirección o Ventas.
-3. **Almacenamiento y respaldo de archivos pesados/críticos:** dónde se alojarán y respaldarán la base de datos y el repositorio de archivos editables (`.emb`) y de máquina (`.dst`) junto con evidencias fotográficas de muestras.
-4. **Conectividad y tolerancia a cortes de internet:** si el taller requiere seguir operando localmente en caso de caída del proveedor de internet.
-5. **Evolución futura de acceso externo:** implicaciones de red y seguridad en caso de habilitar en el futuro acceso directo para clientes (`CL01.04.01 §3.2`).
+```mermaid
+flowchart LR
+    PC["PC (mostrador / taller / admin)"] -->|HTTPS| WEB
+    MOV["Celular (consulta y operación en piso)"] -->|HTTPS| WEB
 
-> **Regla de control:** no se inferirán contenedores, proveedores cloud, motores de base de datos cliente-servidor ni topologías de red hasta cubrir las clases curriculares correspondientes.
+    subgraph Cloud["Servidor / nube ligera (VPS o PaaS)"]
+        WEB["Frontend web adaptable (responsive)"] -->|API / Auth| API["Backend Python (ej. FastAPI)<br/>Servicios, permisos ADR-05, bitácora ADR-04"]
+        API <--> PG[("PostgreSQL (ADR-06)<br/>Datos vivos, snapshots, eventos")]
+        API <--> FS[("Almacenamiento separado (ADR-03)<br/>.emb restringido | .dst operativo | imágenes")]
+        BK["Respaldo diario automático (ADR-08)<br/>RPO 24 h / RTO mismo día"] --- PG
+        BK --- FS
+    end
+```
+
+### Decisiones operativas clave de despliegue
+1. **Acceso unificado PC + celular (`ADR-01`, `ADR-07`):** una sola aplicación desplegada accesible por HTTPS desde el taller y remotamente.
+2. **Persistencia (`ADR-06`):** **PostgreSQL** como base de datos objetivo (migrando e importando datos desde `cotizaciones.db` SQLite).
+3. **Archivos binarios (`ADR-03`):** metadatos en PostgreSQL y archivos físicos separados por nivel de acceso (`.emb` restringido vs. `.dst` operativo vs. imágenes `.png`/`.jpg` máx. `5 MB`, `3` por línea).
+4. **Respaldos y recuperación (`ADR-08`, `R-04`):** copia diaria automática coordinada de PostgreSQL y almacenamiento de archivos (**RPO = 24 h**, **RTO = mismo día**). Queda **pendiente ejecutar un ensayo real de restauración** antes de operar en producción.
+5. **Proveedor concreto:** queda pendiente elegir el proveedor específico de VPS/PaaS y el framework exacto del frontend web.
 
 ## Trazabilidad de fuentes
 
