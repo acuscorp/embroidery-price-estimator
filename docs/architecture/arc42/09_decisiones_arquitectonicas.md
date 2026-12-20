@@ -1,6 +1,6 @@
 # 9. Decisiones arquitectónicas
 
-**Estado del apartado:** En desarrollo — conforme a `CL01.03.01` y `CL01.05.01`, este apartado separa estrictamente **9.1 las decisiones normativas de dominio y frontera ya acordadas** frente a **9.2 las decisiones estructurales y tecnológicas pendientes para el módulo `M02`**.
+**Estado del apartado:** Actualizado con los **5 ADRs estructurales aprobados en `CL02.05.02`** (2026-12-20). Separa **9.2 decisiones normativas de dominio** y **9.3 decisiones estructurales de M02 (`ADR-01` a `ADR-05`)**, dejando aparte los detalles de tecnología concreta.
 
 ## 9.1 Formato adoptado para registros de decisión (ADR)
 
@@ -34,23 +34,56 @@ Siguiendo la ficha oficial de `CL01.05.01`, todo ADR formal del proyecto utiliza
 - **Decisión:** El sistema registrará internamente ingresos, gastos reales, cuentas por pagar, folios/UUID de CFDI e incidencias ligeras de personal (asistencia/turnos/ausencias), pero **dejará fuera de su alcance** el cálculo fiscal periódico de impuestos y el cálculo/timbrado legal de nómina (ISR, IMSS, CFDI de nómina), entregando exportaciones estructuradas al contador externo.
 - **Consecuencias:** Reduce drásticamente el riesgo legal, la deuda de mantenimiento ante reformas fiscales y la complejidad del sistema; requiere mantener formatos de exportación claros y registrar manualmente la referencia UUID cuando aplique.
 
-### ADR-DOM-04 — Alertas preventivas y avisos entre áreas con confirmación humana (sin compras ni órdenes automáticas)
-- **Estado:** Acordado (`EVALUACION_CAPACIDADES_NEGOCIO.md` §1, §5; `specs/pedidos/spec.md` Q-04)
-- **Contexto:** Los ERPs grandes suelen disparar órdenes de compra o producción automáticamente ante reglas de stock o aceptación comercial, lo cual genera errores costosos cuando existen ajustes físicos o excepciones en taller.
-- **Decisión:** El sistema generará notificaciones/avisos preventivos (bajo stock mínimo, variación de precio de compra respecto al Cotizador, cotizaciones próximas a vencer), pero la creación de pedidos, compras a proveedores y actualización de tarifas del Cotizador requerirá siempre acción humana autorizada.
-- **Consecuencias:** Evita compras equivocadas y protege márgenes con bajo acoplamiento operativo entre áreas; depende de que los responsables atiendan oportunamente las bandejas/avisos del sistema.
+### ADR-DOM-04 — Control humano en pedidos/compras y actualización automática de costos con alerta (`R-07`)
+- **Estado:** Actualizado en M02 (`CL02.01.01_COMPRAS.md` `RF-COMP-07`, `CL02.04.01` `R-07`, 2026-12-20)
+- **Contexto:** Los ERPs grandes disparan compras o producción automáticamente, generando errores costosos; en cambio, actualizar el costo de insumos manualmente en el Cotizador expone a cotizar con precios desactualizados.
+- **Decisión:** El sistema mantiene acción humana obligatoria para crear pedidos y compras a proveedores. Cuando Compras confirma un nuevo precio de insumo, el costo base en el Cotizador se **actualiza automáticamente** (sin alterar cotizaciones emitidas), pero genera **alerta de variación inusual y guarda el precio anterior en bitácora** para revertir fácil (`R-07`).
+- **Consecuencias:** Protege márgenes evitando desfases manuales y mitiga errores de captura; pendiente definir el `%` de variación que dispara alerta.
 
 ---
 
-## 9.3 Decisiones estructurales y técnicas pendientes (para módulo `M02` y siguientes)
+## 9.3 Decisiones estructurales aprobadas en M02 (`CL02.05.02`, 2026-12-20)
 
-Siguiendo las siete categorías de `CL01.05.01`, permanecen **Pendientes** de formulación, comparación de alternativas y selección:
+Los detalles completos de comparación y *trade-offs* se conservan en [CL02.05.02_COMPARACION_Y_REGISTRO_DECISION.md](../curriculum/Classes/M02/Aplicacion/CL02.05.02_COMPARACION_Y_REGISTRO_DECISION.md#L69-L120).
 
-1. **Asignación técnica de responsabilidades:** cómo modularizar el código objetivo para cubrir las nuevas áreas sin concentrar lógica en las vistas (`views/`).
-2. **Modelo de coordinación:** mecanismo concreto para avisos internos entre áreas (por ejemplo, de Producción a Ventas o de Almacén a Compras: consulta en base compartida, bandeja interna de eventos o notificaciones).
-3. **Modelo de datos y almacenamiento de archivos:** evolución o sustitución de SQLite ante acceso multiusuario concurrente y estrategia de almacenamiento/respaldo para archivos `.emb`, `.dst` y PDFs.
-4. **Gestión de recursos y concurrencia:** mecanismo técnico para materializar la preferencia de integridad sobre edición simultánea (transacciones, bloqueos optimistas/pesimistas).
-5. **Mapeo a despliegue y selección tecnológica:** arquitectura de aplicación (evolución de Streamlit vs. backend/frontend desacoplado) y entorno de ejecución en el taller o nube.
+### ADR-01 — Despliegue como monolito modular web centralizado (`B`)
+- **Estado:** Aprobado (2026-12-20)
+- **Contexto:** `2–5` usuarios simultáneos (`SC-07`), 1 desarrollador (`R-03`), uso desde PC y celular desde el inicio (`R-01`) e integridad transaccional (`NFR-03`).
+- **Decisión:** Adoptar un monolito modular web centralizado en lugar de solo local (`A`) o servicios separados (`C`).
+- **Consecuencias:** Habilita acceso en taller y remoto con un solo bloque desplegable; exige hosting, seguridad web y respaldos automatizados (`R-04`).
+
+### ADR-02 — Coordinación interna híbrida (`C3`)
+- **Estado:** Aprobado (2026-12-20)
+- **Contexto:** Coordinar las 6 áreas internas respetando `R-05` (sin mensajería externa automática hoy), dejando puerta abierta al futuro aviso automático `PedidoListo` al cliente.
+- **Decisión:** Usar estado vivo para flujos normales y bandeja persistida únicamente para alertas críticas (`faltantes`, `stock mínimo`, `R-07`).
+- **Consecuencias:** Evita duplicar datos en consultas normales y prepara futuras notificaciones externas; requiere definir la lista exacta de alertas críticas.
+
+### ADR-03 — Archivos binarios separados de la BD (`A2`)
+- **Estado:** Aprobado (2026-12-20)
+- **Contexto:** Resguardo diferenciado de `.emb` vs. `.dst` (`SC-02`) e imágenes de hasta `5 MB` (`SC-12`).
+- **Decisión:** Guardar metadatos en BD y archivos binarios en almacenamiento separado por nivel de acceso.
+- **Consecuencias:** Mantiene la BD ligera (`< 3 s`) y facilita permisos; exige respaldos coordinados BD + archivos (`R-04`).
+
+### ADR-04 — Bitácora central inmutable de eventos críticos (`B2`)
+- **Estado:** Aprobado (2026-12-20)
+- **Contexto:** Auditoría transversal selectiva (`SC-06`, `R-REP-02`), Vista 360° y exportación al contador (`RF-REP-05`) sin duplicar propiedad (`R-REP-01`).
+- **Decisión:** Mantener un registro central *append-only* de eventos críticos alimentado en la misma transacción de cada servicio, con vistas de lectura transversales.
+- **Consecuencias:** Consultas globales y exportaciones simples y rápidas; requiere cerrar el catálogo de eventos auditables (`AM-REP-03`).
+
+### ADR-05 — Catálogo formal de permisos por acción (`D2`)
+- **Estado:** Aprobado (2026-12-20)
+- **Contexto:** `6` roles base, multifunción por usuario (`N-USR-02`), delegación por área (`CT-USR-02`) y validación en servicio (`RC-USR-01`).
+- **Decisión:** Implementar un catálogo de permisos por acción donde los 6 roles son paquetes iniciales y cada responsable solo delega permisos de su propia área.
+- **Consecuencias:** Evita lógica frágil de roles fijos y soporta multifunción nativa; exige cerrar la matriz `AM-USR-02` antes de implementar.
+
+---
+
+## 9.4 Decisiones tecnológicas derivadas aún pendientes
+
+1. Motor de persistencia para despliegue web centralizado (`SQLite` vs. `PostgreSQL`) y estrategia de concurrencia (`R-02`).
+2. Estrategia y automatización de respaldos coordinados BD + archivos (`R-04`, RPO/RTO).
+3. Esquema de versionado de snapshots históricos y migraciones (`SC-10`, `CT-COT-10`).
+4. Plataforma de hosting y frontend adaptable para PC y celular (`Streamlit` vs. API + frontend separado).
 
 ## Trazabilidad de fuentes
 

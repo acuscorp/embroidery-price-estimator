@@ -1,12 +1,18 @@
 # 4. Estrategia de solución
 
-**Estado del apartado:** En desarrollo (marco metodológico establecido en `CL01.03.01` y `CL01.05.01`; la selección de estilo arquitectónico, tecnologías objetivo y descomposición técnica corresponde al módulo `M02` y clases posteriores).
+**Estado del apartado:** Actualizado con las **5 decisiones arquitectónicas estructurales de M02** (`CL02.05.01` y `CL02.05.02`, 2026-12-20). Las elecciones de tecnología concreta (motor de BD, hosting, framework web) quedan para la etapa de diseño técnico posterior.
 
-## 4.1 Límite actual de este apartado
+## 4.1 Estrategia arquitectónica seleccionada en M02 (`Confirmado`)
 
-De acuerdo con la ruta curricular vigente:
-- **No se ha elegido todavía** un estilo arquitectónico objetivo (por ejemplo, monolito modular, cliente-servidor web, servicios separados, etc.) ni una plataforma tecnológica definitiva.
-- Convertir el stack actual observado (Python + Streamlit + SQLite) o las áreas del negocio en una estrategia técnica aprobada violaría la frontera de `CL01.03.01` y `CL01.05.01`.
+Para equilibrar control, eficiencia y rentabilidad con un solo desarrollador y `2–5` usuarios simultáneos en PC y celular, se adoptan cinco decisiones estructurales (detalladas como ADRs en [09. Decisiones arquitectónicas](09_decisiones_arquitectonicas.md)):
+
+1. **Despliegue — Monolito modular web centralizado (`ADR-01`):** un único bloque desplegable accesible desde PC y celular dentro y fuera del taller, organizado internamente por módulos de dominio con límites claros.
+2. **Coordinación interna — Híbrida (`ADR-02`):** lectura de estado vivo del registro de origen para operaciones normales + bandeja persistida únicamente para alertas críticas (`faltantes`, `stock mínimo`, `R-07`), dejando preparada la puerta para avisos futuros al cliente (`PedidoListo`).
+3. **Archivos binarios — Metadatos en BD + almacenamiento separado (`ADR-03`):** los ponchados (`.emb` vs. `.dst`) e imágenes (`5 MB`, `3` por línea) residen fuera de la BD relacional separados por nivel de acceso, con respaldo coordinado.
+4. **Auditoría y reportes — Bitácora central inmutable + vistas de lectura (`ADR-04`):** un registro *append-only* de eventos críticos alimentado en la misma transacción de cada servicio, más consultas transversales sin duplicar propiedad de datos.
+5. **Autorización — Catálogo formal de permisos por acción (`ADR-05`):** los `6` roles base son paquetes iniciales de permisos; la capa de servicio valida siempre el permiso efectivo, permitiendo multifunción y delegación controlada por área.
+
+*Nota:* siguen pendientes para diseño técnico la elección de hosting, motor de BD (`SQLite` vs. `PostgreSQL`), interfaz web adaptable (`Streamlit` vs. API + frontend), RPO/RTO y esquema de migraciones.
 
 ## 4.2 Directrices de enfoque ya acordadas a nivel de dominio y negocio
 
@@ -36,4 +42,5 @@ Cuando se aborde el diseño de la solución en `M02`, cada elección estratégic
 - [CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md](../diagnostico/M01/CL01.03.01_ARQUITECTURA_DISENO_E_IMPLEMENTACION.md) (§2, §4, §7)
 - [CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md](../diagnostico/M01/CL01.04.01_CONTEXTO_Y_PARTICIPANTES.md) (§4)
 - [CL01.05.01_DECISIONES_ARQUITECTONICAS.md](../diagnostico/M01/CL01.05.01_DECISIONES_ARQUITECTONICAS.md) (§3, §4)
+- [CL02.05.01_ALTERNATIVAS_ARQUITECTONICAS.md](../curriculum/Classes/M02/Aplicacion/CL02.05.01_ALTERNATIVAS_ARQUITECTONICAS.md) y [CL02.05.02_COMPARACION_Y_REGISTRO_DECISION.md](../curriculum/Classes/M02/Aplicacion/CL02.05.02_COMPARACION_Y_REGISTRO_DECISION.md)
 - [specs/cotizador/spec.md](../../../specs/cotizador/spec.md), [specs/pedidos/spec.md](../../../specs/pedidos/spec.md), [specs/001-finanzas-ventas/spec.md](../../../specs/001-finanzas-ventas/spec.md)
