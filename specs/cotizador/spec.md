@@ -1,6 +1,6 @@
 # Especificación: modelo de cotización de bordados, capacidad, materiales y precios por diseño
 
-- **Estado:** Aprobada para implementación (1 de diciembre de 2026); actualizada el 7 de diciembre de 2026 con modalidades Rápida/Detallada.
+- **Estado:** Aprobada para implementación (1 de diciembre de 2026); actualizada el 7 de diciembre de 2026 con modalidades Rápida/Detallada; **alineada con M02 el 20 de diciembre de 2026** (`ADR-01` a `ADR-08`).
 - **Alcance:** definir las reglas financieras, operativas, de configuración y de interfaz del módulo Cotizador y su motor de cálculo compartido sobre SQLite.
 - **Relación con otras especificaciones:** complementa [`specs/pedidos/spec.md`](../pedidos/spec.md) respetando sus contratos de snapshots (`Q-01` a `Q-05`, `NFR-01`, `NFR-04`, `NFR-05`) e integra la ampliación [`specs/002-cotizacion-rapida-tiempo/spec.md`](../002-cotizacion-rapida-tiempo/spec.md).
 
@@ -142,6 +142,11 @@
 ### C-14 — Completado diferido de Costo Real respetando el precio al cliente
 1. Cualquier cotización guardada en modalidad `Cotización Rápida (por tiempo)` con **`Costo real: Pendiente`** puede abrirse posteriormente para capturar los datos técnicos faltantes de producción (cabezales y simultaneidad, preparación fija fuera de ciclo, tiempos manuales, consumos de hilo superior y bobina, corte de pellón y costos directos).
 2. Al guardar ese completado técnico, **el precio unitario y el importe total cotizados originalmente al cliente permanecen congelados/respetados**, el sistema calcula para control interno el **Costo Real de Producción** y la utilidad/diferencia neta real frente al precio respetado (emitiendo alerta interna si el precio respetado quedara por debajo del costo de equilibrio o de la referencia mínima), y actualiza el estado de la cotización a **`Costo real: Completo`**.
+
+### C-15 — Alineación M02 (2026-12-20): vigencia, imágenes, costos desde Compras y stack objetivo
+1. **Vigencia e imágenes (`N-COT-06`, `N-COT-12`):** vigencia por defecto de **15 días** (configurable y ajustable por cotización) y hasta **3 imágenes de referencia** por línea (`.png`/`.jpg`, máx. `5 MB` c/u), almacenadas fuera de la BD con metadatos relacionales (`ADR-03`).
+2. **Actualización automática desde Compras (`RF-COMP-07`, `R-07`):** cuando Compras confirma un cambio en el precio de un insumo, el costo base se actualiza automáticamente para nuevas cotizaciones (sin alterar emitidas); si la variación supera **`±15 %`**, se dispara alerta y se conserva el precio anterior en bitácora (`ADR-04`) para revertir fácil.
+3. **Arquitectura objetivo (`ADR-01`, `ADR-06`, `ADR-07`, `ADR-08`):** las menciones a SQLite/Streamlit corresponden al sistema actual local. El motor de cálculo (`C-12`) permanecerá desacoplado de la UI y migrará al backend **Python (ej. FastAPI)** sobre **PostgreSQL** con frontend web adaptable para PC y celular.
 
 ---
 

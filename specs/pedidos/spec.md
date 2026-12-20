@@ -1,6 +1,6 @@
 # Especificación: cotizaciones, pedidos y acceso por roles
 
-- **Estado:** Aprobada formalmente el 22 de noviembre de 2026; autorizada para iniciar la implementación después de cerrar el Gate 0.
+- **Estado:** Aprobada formalmente el 22 de noviembre de 2026; **actualizada el 20 de diciembre de 2026** para alinearse con las decisiones validadas de **M02** (`CL02.01.01`–`CL02.05.02`) y `ADR-01` a `ADR-08`.
 - **Alcance:** definir comportamiento de negocio y criterios verificables para la evolución arquitectónica del Cotizador de bordados.
 - **Fuente normativa:** este documento contiene las reglas acordadas. Los detalles técnicos de `plan.md` no pueden contradecirlas.
 - **Trazabilidad:** los IDs `Q`, `O`, `P`, `A` y `NFR` se enlazan con tareas de `tasks.md` y diseño de `plan.md`.
@@ -41,7 +41,7 @@ La aplicación actual es local, está construida con Streamlit y usa SQLite. Hoy
 - **O-05 — Snapshot:** los datos aprobados usados por el pedido se conservan como snapshot y no cambian cuando se edita el catálogo o se crea otra cotización.
 - **O-06 — Estados:** los estados son `Pendiente`, `En producción`, `Listo para entregar`, `Entregado` y `Cancelado`. El flujo normal es `Pendiente → En producción → Listo para entregar → Entregado`.
 - **O-07 — Reapertura y retroceso:** se permiten cambios a estados anteriores y reaperturas desde `Entregado`, pero `Cancelado` es terminal. Antes de guardar se pide confirmación. Cada cambio registra estado anterior/nuevo, usuario y fecha/hora; se requiere motivo al retroceder o reabrir. Las entregas registradas son inmutables: una devolución/ajuste de piezas referencia la entrega original y reduce la cantidad entregada neta; si se vuelven a entregar piezas, se crea otra entrega. Si un pedido iniciado retrocede a `Pendiente`, puede conservar datos operativos y mantiene el bloqueo de cancelación; no se permite edición libre ni cancelación hasta que se haga una actualización autorizada desde una nueva cotización aceptada.
-- **O-08 — Cancelación:** un pedido solo se puede cancelar mientras está `Pendiente` y nunca ha iniciado el trabajo. Haber iniciado producción previamente impide cancelarlo aunque luego se retroceda a `Pendiente`.
+- **O-08 — Cancelación:** un pedido solo se puede cancelar mientras está `Pendiente` y nunca ha iniciado el trabajo. Haber iniciado producción previamente impide cancelarlo aunque luego se retroceda a `Pendiente`. **Alineación M02 (2026-12-20):** únicamente el `Administrador` ejecuta la cancelación directa registrando motivo y auditoría (`RF-PED-05`).
 - **O-09 — Datos operativos:** el pedido registra fecha de inicio de producción, fecha prometida de entrega, fecha de entrega completa y notas internas. La fecha de entrega completa se deriva de la fecha del movimiento que completa todas las piezas; no se edita por separado.
 - **O-10 — Entregas parciales:** se permiten varios registros de entrega por pedido. Cada registro guarda fecha y cantidad de piezas del único diseño del pedido. Solo se capturan desde `Listo para entregar`; el pedido pasa a `Entregado` cuando se completa la cantidad pedida neta de ajustes/devoluciones. No se puede entregar más que la cantidad pendiente. Si un ajuste reduce la cantidad entregada neta de un pedido `Entregado`, el pedido cambia automáticamente a `Listo para entregar`.
 - **O-11 — Actualización en producción:** para reflejar cambios en un pedido `En producción`, se crea una nueva cotización y el cliente debe aceptarla. Un Administrador autoriza y confirma la actualización. En una sola transacción se mueve la asignación del pedido desde la cotización anterior a la nueva; si las cantidades necesarias no están disponibles, se rechaza la operación sin cambios parciales. No se permite reducir la cantidad del pedido por debajo de las piezas ya entregadas netas; las entregas no se revierten automáticamente. Se conserva la versión previa; la nueva versión contiene un solo diseño y puede tomar de la nueva cotización el diseño, cantidad y precio acordados, siempre que el diseño pertenezca a esa cotización. Mantiene estado y pagos. Si el total nuevo es menor que los pagos netos, se permite la actualización y se muestra el importe pendiente de devolver; la devolución se registra como movimiento cuando se realiza.
@@ -57,8 +57,8 @@ La aplicación actual es local, está construida con Streamlit y usa SQLite. Hoy
 
 ### Usuarios y permisos
 
-- **A-01 — Roles:** existen los roles `Administrador` y `Operador`; ambos pueden usar las funciones normales de la aplicación.
-- **A-02 — Administración de usuarios:** únicamente un usuario con rol Administrador puede crear cuentas de usuario o desactivarlas. Los Operadores no pueden crear cuentas. La autorización se aplica en el servicio/caso de uso, no solo en la interfaz. No se puede desactivar ni cambiar el rol de la última cuenta Administrador activa.
+- **A-01 — Roles:** *(Actualizado M02, 2026-12-20 — `ADR-05`)* Existen **6 roles base** (`Administrador`, `Operador`, `Jefe de producción`, `Almacén`, `Diseño y Ponchado`, `Compras`) como paquetes predeterminados sobre un **catálogo formal de permisos por acción**, permitiendo multifunción por usuario (`CL02.01.01_USUARIOS_ROLES.md`).
+- **A-02 — Administración de usuarios:** *(Actualizado M02, 2026-12-20)* Únicamente un `Administrador` puede crear o desactivar cuentas (desactivación lógica sin borrado para conservar auditoría) y gestionar permisos globales. Los **responsables de área** (ej. `Jefe de producción`) pueden otorgar o retirar permisos granulares **únicamente dentro de su propia área**. La autorización se aplica siempre en el servicio/caso de uso (`ADR-07`). No se puede desactivar ni cambiar el rol de la última cuenta `Administrador` activa.
 - **A-03 — Aprobación:** solo un Administrador puede autorizar una actualización de un pedido en producción.
 - **A-04 — Sin registro público:** no existe registro abierto de cuentas.
 - **A-05 — Bootstrap:** cuando aún no existe ninguna cuenta, un asistente de primer inicio permite crear la primera cuenta Administrador definiendo sus credenciales. No hay usuario ni contraseña predeterminados. El asistente solo está disponible con cero usuarios; la primera cuenta debe crearse localmente antes de exponer la aplicación a otras computadoras.
@@ -91,8 +91,8 @@ La aplicación actual es local, está construida con Streamlit y usa SQLite. Hoy
 ### AC-01b: crear pedido sin segunda aprobación
 
 **Dado** una cotización aceptada por el cliente,
-**cuando** se crea un pedido desde ella,
-**entonces** el pedido inicia en `Pendiente` sin una aprobación adicional del cliente; su estado representa producción/entrega y no aceptación comercial.
+**cuando** se crea un pedido desde ella (`Operador` o `Administrador`),
+**entonces** el pedido inicia en `Pendiente` sin una aprobación comercial adicional del cliente. *(Actualizado M02, 2026-12-20 — `RF-PED-03`, `RF-COT-14.4`):* al intentar iniciar producción (`Pendiente → En producción`), el sistema verifica el anticipo acumulado (**50 %** con IVA de la cotización); si falta, **advierte sin bloquear** y permite continuar solo si el **`Jefe de producción`** registra autorización/excepción con motivo.
 
 ### AC-02: impedir exceder cantidades
 
@@ -210,6 +210,7 @@ La aplicación actual es local, está construida con Streamlit y usa SQLite. Hoy
 Estas no son reglas de negocio pendientes, pero deben diseñarse y probarse antes de migrar:
 
 - **Folios:** las cotizaciones conservan `COT-YYYYMMDD-NNNN`. Los pedidos usan `PED-YYYYMMDD-NNNN` y las versiones usan `PED-NNNNNN-VNN`, con unicidad garantizada por índice único y generación dentro de la transacción. No se reutilizan folios después de cancelar.
+- **Stack y persistencia objetivo (`ADR-01`, `ADR-06`, `ADR-07`, `ADR-08` — 2026-12-20):** las referencias previas a Streamlit/SQLite describen únicamente la versión actual local (`cotizaciones.db`). La implementación objetivo usa monolito modular web en **PostgreSQL**, backend **Python (ej. FastAPI)** y frontend web adaptable para PC y celular, con bitácora central *append-only* (`ADR-04`) y respaldos diarios automáticos (`RPO 24 h / RTO mismo día`).
 - **Esquema SQLite:** se usan tablas aditivas `pedidos`, `pedido_lineas`, `pedido_asignaciones`, `pedido_versiones`, `pedidos_entregas`, `pedidos_ajustes_entrega`, `pedidos_pagos`, `pedidos_devoluciones`, `usuarios`, `pedido_eventos` y `pedido_idempotencia`. Las tablas mantienen folios/IDs únicos, snapshots JSON versionados, claves foráneas, cantidades enteras y movimientos inmutables.
 - **Contraseñas y sesión:** se usa `pbkdf2_hmac` con un salt aleatorio por cuenta y parámetros documentados en el servicio; nunca se guarda texto plano. Streamlit conserva el usuario autenticado en `st.session_state`; las operaciones revalidan rol y estado en el servicio y no confían en controles ocultos de la UI.
 - **Idempotencia y concurrencia:** las mutaciones crean una clave UUID por intento y la guardan antes de aplicar cambios; reintentos con la misma clave devuelven el resultado previo sin duplicar registros. Las asignaciones se generan con `BEGIN IMMEDIATE`, se revalidan dentro de la transacción y hacen rollback ante cualquier error. SQLite activa `PRAGMA foreign_keys=ON` y `busy_timeout` en cada conexión.

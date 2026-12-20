@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Draft
+**Status**: Actualizada 2026-12-20 (alineada con M02: `CL02.01.01_VENTAS.md` y `ADR-01` a `ADR-08`)
 
 **Input**: User description: "Finanzas, recordando que Ventas es un departamento físico que usa cotizaciones, recibe pagos físicos y entrega material que sale de Producción. Producción avisa a Ventas cuando termina; el mecanismo no está definido, así que Ventas puede consultar qué pedido está listo y avisar al cliente."
 
@@ -93,13 +93,16 @@ El personal de Ventas consulta qué pedidos llegaron a `Listo para entregar`, co
 - **FR-007**: Para pedidos cancelados, la aplicación MUST omitir deuda y mostrar los pagos, devoluciones y el importe pendiente de devolución.
 - **FR-008**: La aplicación MUST asociar cada pago directamente con el pedido correspondiente y MUST NOT distribuir automáticamente un pago entre varios pedidos.
 - **FR-009**: El personal de Ventas MUST poder consultar los pedidos cuyo estado sea `Listo para entregar`.
-- **FR-010**: La aplicación MUST permitir registrar entregas con fecha y cantidad solo cuando el pedido está `Listo para entregar`, conforme a O-10.
+- **FR-010**: *(Actualizado M02, 2026-12-20 — `RF-VTA-05`, `RF-VTA-06`)* La aplicación MUST permitir a `Operador` y `Administrador` registrar entregas con fecha y cantidad solo cuando el pedido está `Listo para entregar` **y** tiene el **100 % pagado confirmado** (bloqueo estricto si el pago confirmado es `< 100 %`).
+- **FR-018 (M02 — `RF-VTA-04`):** Los pagos por transferencia se registran en estado **`Pendiente de confirmar`**; solo el `Administrador` puede confirmar el depósito. Mientras estén pendientes no descuentan saldo ni cuentan para el 30/50/100 % de anticipo ni para utilidad real.
+- **FR-019 (M02 — `RF-VTA-02`):** Únicamente el `Administrador` puede autorizar y registrar devoluciones monetarias (reembolsos) con motivo obligatorio.
+- **FR-020 (M02 — `RF-VTA-07`, `RF-VTA-08`):** La aplicación MUST generar comprobantes/recibos imprimibles o PDF de abonos, devoluciones y entregas, y permitir únicamente al `Administrador` consultar/cerrar el corte diario de caja por método de pago y el reporte consolidado de saldos por cliente.
 - **FR-011**: La aplicación MUST conservar cada entrega y cada ajuste como movimiento trazable, sin modificar movimientos anteriores.
 - **FR-012**: El pedido MUST pasar a `Entregado` cuando las piezas netas entregadas completan la cantidad pedida; un ajuste que reduzca esa cantidad MUST devolverlo a `Listo para entregar`.
 - **FR-013**: La aplicación MUST permitir a Ventas consultar los pedidos `Listo para entregar` aunque el mecanismo de aviso de Producción no esté definido. Esta especificación no prescribe ni implementa un canal de notificación.
 - **FR-014**: La aplicación MUST NOT enviar una notificación automática al cliente en este alcance; Ventas contacta al cliente por los medios habituales del negocio.
 - **FR-015**: Ventas MUST utilizar las capacidades de cotización existentes; esta especificación no cambia la aceptación, duplicación ni creación manual de pedidos definida en Q-01–Q-05.
-- **FR-016**: La aplicación MUST usar los roles y permisos vigentes de A-01–A-05; esta especificación no introduce un rol técnico nuevo llamado `Ventas`.
+- **FR-016**: *(Actualizado M02, 2026-12-20 — `ADR-05`)* La aplicación MUST usar los **6 roles base** y catálogo de permisos por acción definidos en `CL02.01.01_USUARIOS_ROLES.md` (`A-01`/`A-02`); sigue sin introducirse un rol técnico llamado `Ventas`.
 - **FR-017**: La aplicación MUST rechazar pagos nuevos para pedidos `Cancelado` y MUST permitir devoluciones separadas de pagos existentes.
 
 ### Key Entities
