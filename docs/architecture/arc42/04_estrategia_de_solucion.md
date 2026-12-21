@@ -36,6 +36,14 @@ Cuando se aborde el diseño de la solución en `M02`, cada elección estratégic
 - Cómo se propaga su impacto entre elementos (**cambio local**, **no local** o **arquitectónico**).
 - Cómo equilibra los objetivos de **Control, Eficiencia y Rentabilidad** frente al contexto real de desarrollo y mantenimiento individual con apoyo de IA.
 
+## Puntos de extensión reservados (sin sobre-ingeniería en v1)
+
+Para permitir la evolución futura registrada en `01_introduccion_y_objetivos.md` (§1.4) sin complicar la primera versión:
+
+1. **Motor de precios intercambiable (multi-giro):** mantener limpia la frontera/interfaz (`CalcularPrecioRenglon`) entre el cálculo específico de bordados y el resto del sistema (`Pedidos`, `Pagos`, `Almacén`, `Reportes`).
+2. **Módulo opcional de POS (mostrador):** si se habilita a futuro, se conecta como un flujo/módulo hermano que comparte `Almacén`, `Pagos` y `Bitácora` sin alterar el ciclo de `Cotización → Pedido` ni los anticipos `30/50/100 %`.
+3. **Datos limpios para analítica e IA:** conservar *snapshots*, movimientos aditivos, tiempos reales y bitácora *append-only* (`ADR-04`, `arc42/08` §§8.2–8.4) permite alimentar a futuro modelos estadísticos o de IA vía vistas/exportaciones sin reestructurar la BD operativa (`ADR-06`).
+
 ## Trazabilidad de fuentes
 
 - [CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md](../diagnostico/M01/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md) (§7.2)

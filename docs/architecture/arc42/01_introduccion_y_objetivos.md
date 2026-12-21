@@ -50,6 +50,14 @@ Las prioridades cualitativas expresadas por los participantes (detalladas en [10
 | **Almacén y Compras** | Mantener existencias confiables, alertar faltantes y verificar recepciones antes de pagar a proveedores. |
 | **Finanzas, Contabilidad y Administración** | Revisar cobros, controlar cuentas por pagar y gastos reales, administrar permisos/personal y exportar datos claros al **Contador externo**. |
 
+## 1.4 Evolución futura (fuera del alcance v1)
+
+> **Estado:** `Visión futura / fuera del alcance actual` (no modifica las restricciones vigentes ni los `specs/` de v1 como `R-ALM-04`).
+
+1. **Soporte multi-giro (otros productos además de bordados):** reutilizar el núcleo operativo/comercial/financiero (`Clientes`, `Cotizaciones`, `Pedidos`, `Pagos`, `Almacén`, `Compras`, `Contabilidad`, `RRHH`, `Permisos`, `Bitácora`, `Reportes`) cambiando únicamente el motor de cálculo de precios.
+2. **Punto de venta (POS) de mostrador:** venta directa rápida sin cotización previa (catálogo de artículos terminados/SKU, ticket inmediato y descuento de inventario al instante). Cuando se priorice, se especificará aparte en `specs/pos-venta-directa/spec.md`.
+3. **Analítica estadística e inteligencia artificial:** ya contemplado en `PLAN_TRABAJO_ARQUITECTURA.md` y `arc42/08_conceptos_transversales.md` (§8.4) para aprovechar series históricas limpias (tiempos reales vs. estimados, mermas, demanda y rentabilidad) sin acoplar modelos de IA a la operación diaria v1.
+
 ## Trazabilidad de fuentes
 
 - [PLAN_TRABAJO_ARQUITECTURA.md](../PLAN_TRABAJO_ARQUITECTURA.md)
