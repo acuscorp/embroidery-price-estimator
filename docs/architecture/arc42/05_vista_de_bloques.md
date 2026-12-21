@@ -107,6 +107,22 @@ classDiagram
 
 > **Diagramas complementarios (Operación/Abasto y Seguridad/RRHH/Control):** disponibles en [`CL03.03.01_DIAGRAMAS_DE_CLASES.md`](../curriculum/Classes/M03/Aplicacion/CL03.03.01_DIAGRAMAS_DE_CLASES.md) (**UML #2** y **UML #3**), cubriendo las **13 áreas** del sistema objetivo.
 
+## 5.5 Vista de componentes objetivo (`CL03.03.02`, `ADR-01`–`ADR-08`)
+
+> **Leyenda:** `sistema objetivo especificado` (propuesta modular web; **no** implementada todavía). Detalle comparativo contra el código actual en [`CL03.03.02_DIAGRAMAS_DE_COMPONENTES.md`](../curriculum/Classes/M03/Aplicacion/CL03.03.02_DIAGRAMAS_DE_COMPONENTES.md).
+
+```mermaid
+flowchart TB
+    WEB["Frontend Web Responsive (PC + móvil)"] --> API["API FastAPI + Autorización (ADR-05/07)"]
+    API --> COM["Módulo Comercial (Cotizaciones / Clientes / Diseños)"]
+    API --> OPE["Módulo Operativo (Pedidos / Producción / Almacén / Compras)"]
+    API --> FIN["Módulo Admin (Contabilidad / RRHH / Reportes)"]
+    OPE -->|"ActualizarCostoBase (R-07)"| COM
+    COM & OPE & FIN --> DB[("PostgreSQL (ADR-06)")]
+    COM & OPE --> BIN[("Almacenamiento Binario (ADR-03)")]
+    COM & OPE & FIN -->|"RegistrarEventoAuditoria"| AUD[("Bitácora + 5 Alertas C3 (ADR-02/04)")]
+```
+
 ## Trazabilidad de fuentes
 
 - [CL01.01.01_CONCEPTO_Y_PROPOSITO.md](../diagnostico/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) (§3)
