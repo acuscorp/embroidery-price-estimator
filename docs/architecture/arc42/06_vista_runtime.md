@@ -1,6 +1,6 @@
 # 6. Vista runtime
 
-**Estado del apartado:** Adaptar — describe los escenarios de colaboración del negocio reconciliados con las especificaciones normativas vigentes (`specs/pedidos/spec.md` y `specs/001-finanzas-ventas/spec.md`). Las etiquetas *síncrona* y *asíncrona* expresan si quien inicia el paso en el negocio debe esperar el resultado para continuar; **no prescriben protocolos, colas ni procesos técnicos**.
+**Estado del apartado:** Alineado con **M02**, **`ADR-01`–`ADR-08`** y **`CL03.04.01`** (2026-12-21). Describe los escenarios de colaboración y la máquina de estados del `Pedido` del sistema objetivo. Las etiquetas *síncrona* y *asíncrona* expresan si quien inicia el paso en el negocio debe esperar el resultado; no describen código implementado hoy.
 
 ## 6.1 Escenario principal: de la cotización a la entrega y liquidación (ruta normal vigente)
 
@@ -50,7 +50,7 @@ sequenceDiagram
 ## 6.3 Variación B: condiciones de pago, transferencias por confirmar y cancelación
 
 1. **Transferencias pendientes (`Acordado` en evaluación operativa):** una transferencia puede registrarse como *Pendiente de confirmar* sin reducir el saldo exigible hasta validar su ingreso bancario.
-2. **Control de anticipo/liquidación con excepción (`Acordado`):** el sistema advierte o restringe el paso a producción sin anticipo o la entrega sin liquidación, salvo autorización de un usuario con permiso explícito de excepción.
+2. **Control de anticipo/liquidación (`Confirmado` en M02, `RF-VTA-06`, `arc42/08` §8.1.1):** el inicio de producción sin `50 %` confirmado advierte y admite excepción motivada por `Jefe de producción` o `Administrador`; la **entrega con saldo pendiente (`< 100 %` pagado confirmado) no admite excepción: queda bloqueada estrictamente**.
 3. **Pagos directos y pedidos cancelados (`Confirmado` en `001-finanzas-ventas`):**
    - Cada pago o devolución se registra directamente en un único pedido sin distribución automática.
    - Si un pedido pasa a `Cancelado`, se rechazan pagos nuevos, desaparece la deuda exigible y cualquier cobro previo se muestra como pendiente de devolución mediante un movimiento separado e inmutable.
@@ -71,6 +71,22 @@ sequenceDiagram
 
 - **Modificación de cotización emitida (`specs/pedidos/spec.md` Q-03):** se crea una copia con **folio nuevo** recalculada o ajustada; al confirmar el reemplazo, la cotización anterior queda cancelada conservando trazabilidad.
 - **Seguimiento antes y después del vencimiento (`CL01.02.02 §4.9`, `EVALUACION_CAPACIDADES_NEGOCIO §6`):** Ventas revisa la bandeja de cotizaciones enviadas/próximas a vencer para dar seguimiento proactivo; si vence sin interés del cliente, se marca cancelada sin borrar el historial.
+
+## 6.6 Máquina de estados de `Pedido` y flujo `R-07` (`CL03.04.01`)
+
+Detalle completo de las secuencias de `Cotización → Pedido → Inicio de Producción` y `Compras → Alerta R-07 (±15 %)` en [`CL03.04.01_UML_DE_COMPORTAMIENTO.md`](../curriculum/Classes/M03/Aplicacion/CL03.04.01_UML_DE_COMPORTAMIENTO.md).
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pendiente : crear desde Cotizacion Aceptada
+    Pendiente --> Cancelado : cancelar [nunca inicio trabajo y es Admin] / bitacora + liberar almacen
+    Pendiente --> EnProduccion : iniciar [pago confirmado >= 50% o excepcion motivada] / salida almacen
+    EnProduccion --> Pendiente : retroceder [autorizado con motivo] / bitacora
+    EnProduccion --> ListoParaEntregar : finalizar bordado / aviso a Ventas
+    ListoParaEntregar --> Entregado : entregar [pago confirmado == 100%] / bitacora
+    Entregado --> [*]
+    Cancelado --> [*]
+```
 
 ## Trazabilidad de fuentes
 
