@@ -36,7 +36,7 @@ sequenceDiagram
 
 1. **Sin generación automática de Orden ni Pedidos:** registrar la aceptación de una cotización únicamente habilita la acción manual `Crear pedido`; cada pedido representa un único diseño y cantidad con su *snapshot* aprobado (`specs/pedidos/spec.md` Q-04).
 2. **Transiciones de estado vigentes del Pedido:** `Pendiente` → `En producción` → `Listo para entregar` → `Entregado` (y `Cancelado` como estado terminal solo desde `Pendiente` si nunca inició producción; retrocesos y reaperturas exigen confirmación y motivo, `O-06`–`O-07`).
-3. **Consulta manual de pedidos listos:** mientras no se defina un canal técnico de aviso entre Producción y Ventas, Ventas identifica los trabajos terminados consultando los pedidos en estado `Listo para entregar` (`001-finanzas-ventas` FR-009, FR-013).
+3. **Consulta de pedidos listos (`ADR-02` `C3`):** conforme a la coordinación híbrida aprobada, los flujos normales operan por estado vivo; Ventas identifica los trabajos terminados consultando los pedidos en estado `Listo para entregar` (`001-finanzas-ventas` FR-009, FR-013).
 
 ---
 
@@ -63,7 +63,7 @@ sequenceDiagram
 2. **Falta durante un pedido (`CL01.02.02 §4.10`):**
    - Producción registra la incidencia (conservando folio del Pedido) → Almacén consulta existencias (*síncrona*).
    - **Con stock:** Almacén asigna/reserva el material y avisa disponibilidad a Producción (*asíncrona*).
-   - **Sin stock:** Almacén avisa a Producción y solicita a Compras → Compras gestiona con el proveedor (consultando historial de precios/tiempos) y registra la adquisición → al llegar el material, **Almacén confirma físicamente la entrada** → Compras actualiza cantidades recibidas/pendientes (habilitando *3-Way Match* antes de pagar y aviso opcional si subió el costo respecto al Cotizador) → Almacén avisa a Producción que puede reanudar.
+   - **Sin stock:** Almacén avisa a Producción y emite alerta `C3` hacia Compras/`Administrador` → Compras gestiona con el proveedor y registra la adquisición ligada al folio origen → al llegar el material, **Almacén confirma físicamente la entrada** y aparta automáticamente para el Pedido → Compras actualiza cantidades recibidas/pendientes (habilitando *3-Way Match* y **actualización automática de costo base en Cotizador con bitácora de precio anterior y alerta obligatoria `R-07` si la variación supera `±15 %`**) → Almacén avisa a Producción que puede reanudar.
 
 ---
 
