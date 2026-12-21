@@ -41,6 +41,10 @@
 | **Regla funcional vs. Decisión arquitectónica** | Una regla funcional define qué debe hacer el negocio (ej. asociar pagos por pedido); una decisión arquitectónica determina estructuras, coordinación, datos, recursos, mapeo, tiempo de vinculación o tecnologías (`CL01.05.01`). |
 | **Stakeholder (Participante)** | Persona, área u organización interna o externa con interés en el sistema o afectada por él (`CL01.04.01`). |
 | **Tiempo de vinculación (*Binding time*)** | Momento y mecanismo mediante el cual se fija una variación en el sistema (en compilación, al iniciar el proceso mediante configuración o en ejecución, `CL01.05.01`). |
+| **Modelo de dominio / diseño / código** | Tres objetos distintos (`CL03.01.01`): *dominio* (reglas del negocio sin tecnología), *diseño* (estructura propuesta de software) y *código* (lo que realmente existe en una versión del repo). |
+| **Vista arquitectónica** | Selección enfocada de un modelo para responder una pregunta concreta de una audiencia determinada; nunca se interpreta como todo el sistema (`CL03.01.01`). |
+| **Designación y refinamiento** | Correspondencia sin obligación 1 a 1 entre conceptos de dominio, elementos de diseño y estructuras de código (`CL03.01.01`). |
+| **Invariante / precondición / postcondición** | Reglas encapsuladas que protegen la integridad de un concepto: *invariante* (siempre cierta), *precondición* (antes de operar) y *postcondición* (después de operar) (`CL03.02.01`). |
 
 ## Trazabilidad de fuentes
 

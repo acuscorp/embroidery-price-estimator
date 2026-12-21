@@ -80,6 +80,17 @@ flowchart TB
 | **Usuarios, Roles y Permisos** | `CL02.01.01_USUARIOS_ROLES.md` | 6 roles base (`Administrador`, `Operador`, `Jefe de producción`, `Almacén`, `Diseño y Ponchado`, `Compras`) + permisos granulares + delegación por área. | Sin registro público ni borrado físico de cuentas con auditoría. |
 | **Historial y Reportes** | `CL02.01.01_HISTORIAL_REPORTES.md` | Bitácora transversal inmutable (solo operaciones críticas), tableros de Dirección (rango libre con atajos) y exportación CSV/PDF. | No modifica registros originales ni duplica la propiedad de datos de otras áreas. |
 
+## 5.3 Dominio núcleo: identidad, estado, invariantes y composición (`CL03.01.01` / `CL03.02.01`)
+
+> **Regla de correspondencia (`CL03.01.01`):** los conceptos siguientes pertenecen al **modelo de dominio objetivo** (`sistema objetivo especificado`). **No** implican correspondencia 1 a 1 con clases Python ni con tablas de `PostgreSQL` (`ADR-06`), ni demuestran implementación en el código actual de `Streamlit`/`SQLite`.
+
+| Concepto de dominio | Identidad | Estados relevantes | Invariante / regla protegida (encapsulada en servicios) | Relación preferida (composición vs. herencia) |
+|---|---|---|---|---|
+| **Cotización** | Folio `COT-YYYYMMDD-NNNN` (con historial de versiones si pasa preliminar→definitiva). | `Borrador`, `Entregada al cliente`, `Aceptada`, `Rechazada`, `Cancelada` (`Vencida` calculada). | Una cotización cancelada/rechazada no origina pedidos; los cambios de costos base nunca alteran su *snapshot* emitido. | Guarda *snapshot* de `Cliente`, líneas y parámetros (no hereda de `Cliente`). |
+| **Pedido** | Folio/ID propio (dos pedidos con igual diseño, cantidad y estado son **distintos**). | `Pendiente`, `En producción`, `Listo para entregar`, `Entregado`, `Cancelado`. | **No** puede pasar a `Entregado` si el pago confirmado es `< 100 %` (`RF-VTA-06`, bloqueo estricto); inicio sin `50 %` solo con excepción motivada de `Jefe de producción`/`Administrador`. | Referencia `Cotización` y `Diseño`, y conserva *snapshot* comercial (no hereda de ellos). |
+| **Pago / Devolución** | Registro individual aditivo (nunca sobrescrito). | Transferencia inicia `Pendiente de confirmar`; efectivo/tarjeta confirmados. | Transferencias pendientes tienen impacto `$0.00` hasta confirmación del `Administrador`; nunca se borran cobros previos. | Asociado al `Pedido` correspondiente. |
+| **Compra** | Folio de compra / ID propio. | `Borrador`, `Solicitada`, `Parcial`, `Recibida`, `Cerrada parcial`, `Cancelada`, `Prepagada / pendiente de recibir`. | Ninguna compra suma inventario sin entrada física de `Almacén`; si variación de costo base > `±15 %`, guarda precio anterior y alerta al `Administrador` (`R-07`). | Referencia `Proveedor` y, si aplica, folio de `Pedido`/`Cotización`. |
+
 ## Trazabilidad de fuentes
 
 - [CL01.01.01_CONCEPTO_Y_PROPOSITO.md](../diagnostico/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) (§3)
