@@ -16,9 +16,9 @@ Esta carpeta contiene los **doce apartados oficiales de arc42** construidos de f
 | 2 | Restricciones arquitectónicas | Alineado con M02 | [02_restricciones_arquitectonicas.md](02_restricciones_arquitectonicas.md) |
 | 3 | Contexto y alcance | Base disponible | [03_contexto_y_alcance.md](03_contexto_y_alcance.md) |
 | 4 | Estrategia de solución | Alineado con M02 y `ADR-01`–`ADR-08` | [04_estrategia_de_solucion.md](04_estrategia_de_solucion.md) |
-| 5 | Vista de bloques de construcción | Actualizado con M02 + `CL03.01.01`/`CL03.02.01` (falta `CL03.03.01/02`) | [05_vista_de_bloques.md](05_vista_de_bloques.md) |
-| 6 | Vista runtime | Base conceptual (por refinar en `CL03.04.01`) | [06_vista_runtime.md](06_vista_runtime.md) |
-| 7 | Vista de despliegue | Alineado con `ADR-08` (por diagramar en `CL03.03.03`) | [07_vista_de_despliegue.md](07_vista_de_despliegue.md) |
+| 5 | Vista de bloques de construcción | Completo M02 + M03 (`UML #1–#3`, componentes) | [05_vista_de_bloques.md](05_vista_de_bloques.md) |
+| 6 | Vista runtime | Completo M02 + `CL03.04.01` (bloqueo `< 100 %` alineado) | [06_vista_runtime.md](06_vista_runtime.md) |
+| 7 | Vista de despliegue | Completo (`ADR-08` + `CL03.03.03`) | [07_vista_de_despliegue.md](07_vista_de_despliegue.md) |
 | 8 | Conceptos transversales | Cerrado (`AM-USR-02`, `AM-REP-03`, `ADR-02` `C3`) | [08_conceptos_transversales.md](08_conceptos_transversales.md) |
 | 9 | Decisiones arquitectónicas | `ADR-01`–`ADR-08` aprobados | [09_decisiones_arquitectonicas.md](09_decisiones_arquitectonicas.md) |
 | 10 | Requisitos de calidad | Alineado con M02 (14 escenarios `CL02.03.01`) | [10_requisitos_de_calidad.md](10_requisitos_de_calidad.md) |
