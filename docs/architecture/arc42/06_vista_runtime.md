@@ -74,7 +74,7 @@ sequenceDiagram
 
 ## 6.6 Máquina de estados de `Pedido` y flujo `R-07` (`CL03.04.01`)
 
-Detalle completo de las secuencias de `Cotización → Pedido → Inicio de Producción` y `Compras → Alerta R-07 (±15 %)` en [`CL03.04.01_UML_DE_COMPORTAMIENTO.md`](../curriculum/Classes/M03/Aplicacion/CL03.04.01_UML_DE_COMPORTAMIENTO.md).
+Detalle completo de las secuencias de `Cotización → Pedido → Inicio de Producción`, `Compras → Alerta R-07 (±15 %)`, `Faltante urgente en máquina`, `Transferencia → Entrega 100 %`, `Muestra de diseño rechazada` y `Exportación al Contador externo` en [`CL03.04.01_UML_DE_COMPORTAMIENTO.md`](../curriculum/Classes/M03/Aplicacion/CL03.04.01_UML_DE_COMPORTAMIENTO.md).
 
 ```mermaid
 stateDiagram-v2
