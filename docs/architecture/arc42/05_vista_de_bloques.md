@@ -91,6 +91,22 @@ flowchart TB
 | **Pago / Devolución** | Registro individual aditivo (nunca sobrescrito). | Transferencia inicia `Pendiente de confirmar`; efectivo/tarjeta confirmados. | Transferencias pendientes tienen impacto `$0.00` hasta confirmación del `Administrador`; nunca se borran cobros previos. | Asociado al `Pedido` correspondiente. |
 | **Compra** | Folio de compra / ID propio. | `Borrador`, `Solicitada`, `Parcial`, `Recibida`, `Cerrada parcial`, `Cancelada`, `Prepagada / pendiente de recibir`. | Ninguna compra suma inventario sin entrada física de `Almacén`; si variación de costo base > `±15 %`, guarda precio anterior y alerta al `Administrador` (`R-07`). | Referencia `Proveedor` y, si aplica, folio de `Pedido`/`Cotización`. |
 
+## 5.4 Diagrama de clases conceptual del dominio núcleo (`CL03.03.01`)
+
+> **Leyenda:** modelo **conceptual de dominio (`sistema objetivo especificado`)**. No representa clases Python ni tablas de `PostgreSQL` (`ADR-06`). Detalle y trazabilidad completa en [`CL03.03.01_DIAGRAMAS_DE_CLASES.md`](../curriculum/Classes/M03/Aplicacion/CL03.03.01_DIAGRAMAS_DE_CLASES.md).
+
+```mermaid
+classDiagram
+    Cliente "1" -- "0..*" Cotizacion : solicita
+    Cotizacion "1" *-- "1..*" RenglonCotizacion : contiene
+    RenglonCotizacion "0..*" -- "1" Diseno : cotiza
+    Cotizacion "1" -- "0..*" Pedido : origina (solo Aceptada)
+    Pedido "0..*" -- "1" Diseno : produce
+    Pedido "1" *-- "0..*" Pago : registra (aditivo)
+```
+
+> **Diagramas complementarios (Operación/Abasto y Seguridad/RRHH/Control):** disponibles en [`CL03.03.01_DIAGRAMAS_DE_CLASES.md`](../curriculum/Classes/M03/Aplicacion/CL03.03.01_DIAGRAMAS_DE_CLASES.md) (**UML #2** y **UML #3**), cubriendo las **13 áreas** del sistema objetivo.
+
 ## Trazabilidad de fuentes
 
 - [CL01.01.01_CONCEPTO_Y_PROPOSITO.md](../diagnostico/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) (§3)
