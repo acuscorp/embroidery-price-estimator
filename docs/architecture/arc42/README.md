@@ -20,7 +20,7 @@ Esta carpeta contiene los **doce apartados oficiales de arc42** construidos de f
 | 6 | Vista runtime | Completo M02 + `CL03.04.01` (bloqueo `< 100 %` alineado) | [06_vista_runtime.md](06_vista_runtime.md) |
 | 7 | Vista de despliegue | Completo (`ADR-08` + `CL03.03.03`) | [07_vista_de_despliegue.md](07_vista_de_despliegue.md) |
 | 8 | Conceptos transversales | Cerrado (`AM-USR-02`, `AM-REP-03`, `ADR-02` `C3`) | [08_conceptos_transversales.md](08_conceptos_transversales.md) |
-| 9 | Decisiones arquitectónicas | `ADR-01`–`ADR-08` aprobados | [09_decisiones_arquitectonicas.md](09_decisiones_arquitectonicas.md) |
+| 9 | Decisiones arquitectónicas | `ADR-01`–`05` aprobados; `ADR-06`–`08` propuestos (por reconfirmar tras M04–M06) | [09_decisiones_arquitectonicas.md](09_decisiones_arquitectonicas.md) |
 | 10 | Requisitos de calidad | Alineado con M02 (14 escenarios `CL02.03.01`) | [10_requisitos_de_calidad.md](10_requisitos_de_calidad.md) |
 | 11 | Riesgos y deuda técnica | Alineado con `CL02.04.01` (`R-07` `±15 %`) | [11_riesgos_y_deuda_tecnica.md](11_riesgos_y_deuda_tecnica.md) |
 | 12 | Glosario | Actualizado con vocabulario M03 | [12_glosario.md](12_glosario.md) |

@@ -1,6 +1,6 @@
 # 7. Vista de despliegue
 
-**Estado del apartado:** Actualizado con las decisiones aprobadas en **M02** (`ADR-01`, `ADR-03`, `ADR-06`, `ADR-07`, `ADR-08`; 2026-12-20). Separa **7.1 la situación actual local** y **7.2 la topología objetivo aprobada**.
+**Estado del apartado:** Actualizado con `ADR-01`, `ADR-03` (aprobados) y `ADR-06`, `ADR-07`, `ADR-08` (**`Propuesto / Por reconfirmar al cerrar diseño M04–M06`**, 2026-12-22). Separa **7.1 la situación actual local** y **7.2 la topología objetivo propuesta**.
 
 ## 7.1 Situación actual observada (`Confirmado` por inspección estática del repositorio)
 
