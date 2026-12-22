@@ -135,7 +135,7 @@ Estas reglas obligan a que la implementación objetivo (`ADR-01`–`ADR-08`) man
 | **4. Referencia genérica `(tipo_origen, folio_origen)` en `Pagos`/`Almacén`** | **Extensible a `POS` / multi-giro** | Permite que hoy operen con `Pedido` y a futuro con `TicketPOS` sin reestructurar cobros ni inventario. |
 | **5. `Reportes` y `Vista 360°` solo leen** | **Responsabilidad clara (`R-REP-01`)** | No alteran registros propietarios de otros módulos; consumen vistas de consulta o exportaciones CSV/PDF. |
 
-> **Catálogo de contratos entre módulos (`CL04.05.02`):** los 8 contratos troncales (`CalcularPrecioRenglon`, `emitir_o_reemplazar_cotizacion`, `crear_pedido`, `iniciar_produccion`, `registrar_pago / confirmar_transferencia`, `entregar_pedido`, `confirmar_compra` y `registrar_evento_auditoria`) se mantienen como fuente única en [`CL04.05.02_INTERFACES_Y_CONTRATOS.md`](../curriculum/Classes/M04/Aplicacion/CL04.05.02_INTERFACES_Y_CONTRATOS.md).
+> **Catálogo completo de contratos entre módulos (`CL04.05.02`):** los **15 contratos con los 9 campos formales** cubriendo las **13 áreas** + el punto de extensión **`POS / multi-giro`** (`v1`) se mantienen como fuente única en [`CL04.05.02_INTERFACES_Y_CONTRATOS.md`](../curriculum/Classes/M04/Aplicacion/CL04.05.02_INTERFACES_Y_CONTRATOS.md).
 
 ## Trazabilidad de fuentes
 
