@@ -109,6 +109,13 @@ Los flujos operativos normales se coordinan mediante **estado vivo compartido** 
 - Operaciones compuestas críticas (como crear un pedido descontando cantidad asignable de la cotización, o confirmar entrada física actualizando pendientes de compra) deben comportarse de forma atómica (transacciones ACID en `PostgreSQL`, `ADR-06`) para impedir estados intermedios inconsistentes.
 - **Continuidad y despliegue (`ADR-08`):** operación en VPS/PaaS ligero con HTTPS y respaldos diarios coordinados de base de datos y almacenamiento binario (`RPO = 24 h`, `RTO = mismo día`).
 
+### 8.5.1 Garantías lógicas de concurrencia, idempotencia y errores (`CL04.05.03`)
+
+Independientes del motor definitivo (`ADR-06` en estado `Propuesto / Por reconfirmar`):
+- **Atomicidad e aislamiento** en folios, cantidades asignables, stock libre de `Almacén`, costos base (`R-07`), desactivación del último `Administrador` y registro en `Bitácora` (*todo o nada*).
+- **Idempotencia** mediante clave de intento (`idempotency_key`) en escrituras sensibles (especialmente `Pagos` y creación de `Pedidos`) para evitar duplicados ante cortes de red o doble clic.
+- **Errores en frontera:** `400/422` validación, `403` permiso (`ADR-05`), `409` conflicto de estado/carrera, `500` falla interna con *rollback* sin exponer consultas ni rutas internas. Detalle completo en [`CL04.05.03_CONCURRENCIA_Y_ERRORES.md`](../curriculum/Classes/M04/Aplicacion/CL04.05.03_CONCURRENCIA_Y_ERRORES.md).
+
 ## Trazabilidad de fuentes
 
 - [CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md](../diagnostico/CL01.02.01_ELEMENTOS_RESPONSABILIDADES_Y_RELACIONES.md) (§6.1.4, §6.1.12)
