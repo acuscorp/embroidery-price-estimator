@@ -123,6 +123,18 @@ flowchart TB
     COM & OPE & FIN -->|"RegistrarEventoAuditoria"| AUD[("Bitácora + 5 Alertas C3 (ADR-02/04)")]
 ```
 
+## 5.6 Reglas de diseño para alta cohesión y bajo acoplamiento (`M04`)
+
+Estas reglas obligan a que la implementación objetivo (`ADR-01`–`ADR-08`) mantenga módulos sanos y evite degradarse en un monolito enredado:
+
+| Regla | Qué protege | Cómo se verifica al programar |
+|---|---|---|
+| **1. `Pedidos` no es un «módulo Dios»** | **Alta cohesión** | `Pedidos` solo controla su ciclo de vida (`Pendiente → Entregado`, bloqueo `< 100 %`). Cobros viven en `Pagos`, movimientos físicos en `Almacén` y tiempos/mermas en `Producción`. |
+| **2. Sin escritura directa entre tablas de otros módulos** | **Bajo acoplamiento de datos** | Cada módulo modifica únicamente sus propias tablas en `PostgreSQL`; para efectos en otro módulo invoca su interfaz pública de servicio (ej. `RegistrarEventoAuditoria`). |
+| **3. Flujo en una sola dirección `Compras → Cotizador` (`R-07`)** | **Sin ciclos circulares** | `Compras` empuja el nuevo `costo_base` al confirmar compra (guardando `precioAnterior` y disparando alerta `±15 %`). `Cotizador` nunca consulta `Compras` en vivo. |
+| **4. Referencia genérica `(tipo_origen, folio_origen)` en `Pagos`/`Almacén`** | **Extensible a `POS` / multi-giro** | Permite que hoy operen con `Pedido` y a futuro con `TicketPOS` sin reestructurar cobros ni inventario. |
+| **5. `Reportes` y `Vista 360°` solo leen** | **Responsabilidad clara (`R-REP-01`)** | No alteran registros propietarios de otros módulos; consumen vistas de consulta o exportaciones CSV/PDF. |
+
 ## Trazabilidad de fuentes
 
 - [CL01.01.01_CONCEPTO_Y_PROPOSITO.md](../diagnostico/CL01.01.01_CONCEPTO_Y_PROPOSITO.md) (§3)
