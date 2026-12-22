@@ -137,7 +137,7 @@ Los servicios deben aceptar un contexto de actor o una dependencia de autorizaci
 Las reglas de negocio acordadas están en `spec.md`. Las decisiones técnicas documentadas para implementar sin cambiar esos requisitos son:
 
 - **Folios:** cotizaciones `COT-YYYYMMDD-NNNN`, pedidos `PED-YYYYMMDD-NNNN` y versiones `PED-NNNNNN-VNN`. Cada índice es único y el folio se genera dentro de la transacción.
-- **Conexión SQLite:** `repositories/database.py` será el punto único de apertura. Todas las conexiones activarán `PRAGMA foreign_keys=ON`, usarán transacciones explícitas y limitarán esperas de bloqueo con `busy_timeout`.
+- **Conexión SQLite *(solo sistema local actual; motor objetivo por reconfirmar en `ADR-06`)*:** `repositories/database.py` será el punto único de apertura. Todas las conexiones activarán `PRAGMA foreign_keys=ON`, usarán transacciones explícitas y limitarán esperas de bloqueo con `busy_timeout`.
 - **Esquema:** migraciones aditivas e idempotentes crearán pedidos, líneas, asignaciones, versiones, entregas, ajustes, pagos, devoluciones, usuarios, eventos y claves de idempotencia. Los registros históricos conservan snapshots JSON con `snapshot_version`.
 - **Sesiones:** el asistente de bootstrap crea el primer administrador; después, el servicio de autenticación verifica credenciales y registra el usuario activo en `st.session_state`. Las operaciones sensibles vuelven a verificar el rol.
 - **Credenciales:** PBKDF2-HMAC-SHA256 con salt aleatorio, sin contraseña ni contraseña por defecto. Los parámetros se mantienen configurados por el servicio y no se guardan junto al texto plano.

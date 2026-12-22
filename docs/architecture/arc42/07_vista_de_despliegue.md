@@ -22,7 +22,7 @@ flowchart LR
 - La inspección estática del código no demuestra cómo se ejecuta hoy en producción en el taller, cuántas personas acceden simultáneamente, dónde residen los respaldos ni cómo se recuperaría ante fallos.
 - El equipo personal del desarrollador registrado en `CL01.04.01` (Ryzen 9 9900X, RTX 5070, 64 GB RAM, Windows 11 Pro + WSL 2) constituye el **entorno de desarrollo**, no un nodo de despliegue productivo aprobado.
 
-## 7.2 Situación objetivo aprobada (`ADR-01`, `ADR-03`, `ADR-06`, `ADR-07`, `ADR-08`)
+## 7.2 Situación objetivo propuesta (`ADR-01`, `ADR-03` aprobados; `ADR-06`–`ADR-08` por reconfirmar tras M04–M06)
 
 Para el sistema integral objetivo (`2–5` usuarios simultáneos en PC y celular, `1` desarrollador principal), se aprobó un **monolito modular web centralizado en nube ligera (VPS o PaaS)** con HTTPS y respaldos diarios automáticos:
 

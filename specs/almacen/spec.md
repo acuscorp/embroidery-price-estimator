@@ -25,7 +25,7 @@ Control de existencias físicas de consumibles de bordado, prendas para pedidos,
 
 - **Integridad:** lo asignado nunca queda disponible para otra operación; devoluciones no suman sin autorización; maquila nunca altera el valor propio (`RC-ALM-01`).
 - **Trazabilidad:** todo movimiento conserva actor, fecha, referencia de origen y motivo (`RC-ALM-02`).
-- **Permisos (`ADR-05`):** `Almacén` y `Administrador` operan movimientos normales (delegable dentro de Almacén); solo `Administrador` aprueba ajustes grandes.
+- **Permisos (`ADR-05`):** `Almacén` y `Administrador` operan movimientos normales (delegable dentro de Almacén); solo `Administrador` aprueba **todo ajuste por diferencia de conteo** (`AM-ALM-06`).
 
 ## Auditoría (`ADR-04`) y alertas (`ADR-02`)
 

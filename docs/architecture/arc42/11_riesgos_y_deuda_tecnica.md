@@ -28,7 +28,7 @@
 ## 11.3 Definiciones finas aún pendientes (fuera de los riesgos altos)
 
 - Matriz cerrada de permisos por acción y área (`AM-USR-02`) y catálogo cerrado de eventos de bitácora (`AM-REP-03`).
-- Frecuencia de conteos cíclicos y umbral de «ajuste grande» en Almacén (`AM-ALM-06`).
+- Frecuencia de conteos cíclicos en Almacén (`AM-ALM-06`; la aprobación ya quedó cerrada: **todo ajuste por diferencia de conteo lo aprueba `Administrador`**).
 - Umbral de desviación en tiempo estimado vs. real y periodicidad de mantenimientos en Producción (`AM-PROD-06`, `AM-PROD-07`).
 - Tiempo máximo de generación de PDF, volumen anual de archivos binarios y formato exacto de columnas CSV para el contador externo.
 - Flujo de restablecimiento de contraseña por el `Administrador` (`AM-USR-01`).
