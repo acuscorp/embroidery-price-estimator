@@ -18,7 +18,7 @@
   - Operativo de máquina (`.dst`, `.pes`, `.exp`): consultable/descargable por `Producción` (`Jefe de producción`, `Operador`), `Diseño y Ponchado` y `Administrador`.
   - Imágenes de muestra: `.png`/`.jpg` (`AM-DIS-04`, `AM-DIS-07`).
 - **DIS-05 (Hoja técnica opcional):** opcional al inicio y llenada cuando el diseño va a producción; incluye secuencia de hilos por aguja, pellón, bastidor sugerido y posición en prenda (`RF-DIS-05.1`, `AM-DIS-05`).
-- **DIS-06 (Aprobación opcional de muestra):** Ventas o Diseño registra foto/muestra y respuesta del cliente (`Aprobada` / `Rechazada` con motivo). Si se rechaza, se genera solicitud de ajuste y Producción no inicia la corrida hasta aprobarse (`RF-DIS-06.1`, `AM-DIS-06`).
+- **DIS-06 (Aprobación opcional de muestra):** solo `Administrador` o usuarios con el permiso granular **`muestras:registrar_decision`** registran foto/muestra y respuesta del cliente (`Aprobada` / `Rechazada` con motivo). Si se rechaza, se genera solicitud de ajuste y Producción no inicia la corrida hasta nueva aprobación (`RF-DIS-06.1`, `AM-DIS-06`).
 
 ## Requisitos de calidad y autorización
 

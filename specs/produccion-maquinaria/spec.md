@@ -17,7 +17,7 @@ Coordinación y registro de ejecución de Pedidos en taller, asignación de oper
 - **PROD-05 (Excepción de anticipo 50 %):** si el Pedido no alcanza 50 % de anticipo confirmado, se advierte; solo `Jefe de producción` o `Administrador` pueden autorizar excepción de inicio con motivo obligatorio (`RF-VTA-06`, `arc42/08` §8.1.1).
 - **PROD-06 (Cola y prioridad por bordadora):** cola visual por máquina ordenada por prioridad manual (`normal` / `urgente`) y fecha comprometida, usando tiempo estimado × cantidad (`RF-PROD-08`, `AM-PROD-04`).
 - **PROD-07 (Merma):** registrar piezas dañadas y motivo (falla de máquina, error humano, tela, etc.) ligadas al Pedido; Almacén/Compras decide reposición sin descuento automático desde Producción (`RF-PROD-09`, `AM-PROD-05`).
-- **PROD-08 (Maquinaria y mantenimiento):** estados `Operativa`, `En mantenimiento` y `Fuera de servicio` (advierte o impide asignar nuevos Pedidos si está fuera de servicio), bitácora de fallas y recordatorios al `Jefe de producción` (`RF-PROD-10`, `RF-PROD-11`, `AM-PROD-06`).
+- **PROD-08 (Maquinaria y mantenimiento):** estados `Operativa`, `En mantenimiento` y `Fuera de servicio` (**bloquea estrictamente con `409`** asignar o iniciar nuevos Pedidos; debe cambiarse a `Operativa` primero), bitácora de fallas y recordatorios al `Jefe de producción` (`RF-PROD-10`, `RF-PROD-11`, `AM-PROD-06`, confirmado 2026-12-22).
 - **PROD-09 (Comparación estimado vs. real):** comparar tiempo estimado de Diseño contra tiempo real productivo por trabajo (`RF-PROD-12`, `R-PROD-07`).
 - **PROD-10 (Aviso a Ventas):** marcar `Listo para entregar` visible por estado vivo para Ventas (`ADR-02`).
 

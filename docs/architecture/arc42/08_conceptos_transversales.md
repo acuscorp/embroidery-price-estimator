@@ -34,13 +34,14 @@
 | **Pedidos y Ventas** | Registrar devoluciones / reembolsos y cierre diario de caja | `Administrador` | No |
 | **Pedidos y Ventas** | Cancelar pedido `Pendiente` (con motivo obligatorio) | `Administrador` | No |
 | **Pedidos y Ventas** | Entregar pedido (bloqueo estricto si pagado confirmado < 100 %) | `Operador`, `Administrador` | No |
-| **Diseño y Ponchado** | Subir/editar `.emb`, ficha técnica y aprobar/rechazar muestra | `Diseño y Ponchado`, `Administrador` | Sí (dentro de Diseño y Ponchado) |
+| **Diseño y Ponchado** | Subir/editar `.emb` y ficha técnica | `Diseño y Ponchado`, `Administrador` | Sí (dentro de Diseño y Ponchado) |
+| **Diseño y Ponchado** | Registrar aprobación/rechazo de muestra (`muestras:registrar_decision`) | `Administrador` + usuarios con permiso granular específico | Sí (solo dentro de Diseño y Ponchado) |
 | **Diseño y Ponchado** | Descargar `.dst` (`.pes`/`.exp`) operativo | `Diseño y Ponchado`, `Jefe de producción`, `Administrador` | Sí (solo `.dst` operativo) |
 | **Producción** | Asignar operadores/máquinas, prioridad, registrar tiempos/merma y marcar `Listo para entregar` | `Jefe de producción`, `Administrador` (y `Operador` solo para sus registros asignados) | Sí (dentro de Producción) |
 | **Producción** | Autorizar excepción de inicio sin anticipo del 50 % (con motivo) | `Jefe de producción`, `Administrador` | No |
 | **Producción** | Cambiar estado de máquina (`Operativa` / `En mantenimiento` / `Fuera de servicio`) | `Jefe de producción`, `Administrador` | Sí (dentro de Producción) |
 | **Almacén** | Registrar entradas, salidas, devoluciones, custodia maquila y ubicación | `Almacén`, `Administrador` | Sí (dentro de Almacén) |
-| **Almacén** | Aprobar ajustes de inventario grandes por diferencia de conteo | `Administrador` | No |
+| **Almacén** | Aprobar **todo ajuste** de inventario por diferencia de conteo (`AM-ALM-06`) | `Administrador` | No |
 | **Compras** | Registrar órdenes de compra, recepciones y 3-Way Match | `Compras`, `Administrador` | Sí (dentro de Compras) |
 | **Compras** | Aprobar pagos a proveedores, prepagos pendientes de recibir y archivar proveedores | `Administrador` | No |
 | **Compras** | Revertir costo base autoactualizado (`R-07`, variación > `±15 %`) | `Administrador` | No |
